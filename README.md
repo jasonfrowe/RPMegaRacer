@@ -7,10 +7,9 @@ preset: llvm-mos/Release
 publish: RPMegaRacer.zip
 frames: 120
 -->
-[![RP Mega Racer](https://jasonfrowe.github.io/RPMegaRacer/RPMegaRacer/screenshot.png)](https://jasonfrowe.github.io/RPMegaRacer/RPMegaRacer/)
+[![RP Mega Racer: the title, six tracks, a shortcut, a crash and the garage](docs/mega_racer.gif)](https://jasonfrowe.github.io/RPMegaRacer/RPMegaRacer/)
 
-[Play it in your browser](https://jasonfrowe.github.io/RPMegaRacer/RPMegaRacer/). On each push to `main`, `.github/workflows/web.yml` builds the game and publishes this web player and its screenshot to GitHub Pages.
-
+[Play it in your browser](https://jasonfrowe.github.io/RPMegaRacer/RPMegaRacer/). On each push to `main`, `.github/workflows/web.yml` builds the game and publishes this web player to GitHub Pages.
 
 📖 **[Read the 16-page manual (5"×7" PDF)](docs/manual/RP_Mega_Racer_Manual_5x7.pdf)**
 

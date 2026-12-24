@@ -52,6 +52,7 @@ models for how things are done here.
 
 - The manual: the text is `docs/manual/manual.html`; `tools/make_manual.py` takes its pictures from the built game and prints the PDF (Chrome). It
   states points, prices and keys: keep it, README.md and `src/help.txt` in step with the game.
+- `docs/mega_racer.gif`, in README.md and for Discord (under 10 MB): `tools/make_gif.py` films it from the built game.
 
 ## Style
 - Comments say why, briefly. Follow the code around them.
