@@ -10,6 +10,9 @@
 #include "trig.h"
 #include "xram.h"
 
+/* Copies of these in their callers cost more RAM than there is to spare. */
+#define NOINLINE __attribute__((noinline))
+
 enum { WRENCH, COIN, CAN };
 #define PICKUPS 4
 #define OILS 3
@@ -49,7 +52,7 @@ static uint8_t heli_frames;
 
 /* ---- places on the road ---- */
 
-static void spot(uint8_t i, int16_t lane, int16_t *x, int16_t *y)
+NOINLINE static void spot(uint8_t i, int16_t lane, int16_t *x, int16_t *y)
 {
     uint8_t h = path_heading[i];
     *x = path_x[i] + ((lane * COS(h)) >> 7);
@@ -57,7 +60,7 @@ static void spot(uint8_t i, int16_t lane, int16_t *x, int16_t *y)
 }
 
 /* Somewhere on the road, not too near the walls. */
-static void anywhere(int16_t *x, int16_t *y, bool off_line)
+NOINLINE static void anywhere(int16_t *x, int16_t *y, bool off_line)
 {
     uint8_t i = (uint8_t)(((uint16_t)rng_u8() * path_n) >> 8);
     /* Not on the grid. */
@@ -73,6 +76,22 @@ static void anywhere(int16_t *x, int16_t *y, bool off_line)
         lane = (int16_t)(((uint16_t)rng_u8() * (uint8_t)(l + r)) >> 8) - l;
     }
     spot(i, lane, x, y);
+}
+
+/* Whether plane 1's tiles would hide part of a thing lying there: it's drawn under them. tools/make_tracks.py leaves few such
+ * places on the road. hw: half its width; they're all 16 px high. */
+NOINLINE static bool covered(int16_t x, int16_t y, uint8_t hw)
+{
+    uint8_t col = (uint8_t)((uint16_t)(x - hw) >> 3), last = (uint8_t)((uint16_t)(x + hw - 1) >> 3);
+    uint8_t row = (uint8_t)((uint16_t)(y - 8) >> 3), end = (uint8_t)((uint16_t)(y + 7) >> 3);
+    for (; row <= end; row++) {
+        RIA.addr0 = XRAM_MAP_B + row * MAP_W_TILES + col;
+        RIA.step0 = 1;
+        for (uint8_t c = col; c <= last; c++)
+            if (RIA.rw0)
+                return true;
+    }
+    return false;
 }
 
 static void new_pickup(pickup_t *p)
@@ -152,7 +171,7 @@ void items_setup(void)
         booms[i].age = DEAD;
     for (uint8_t i = 0; i < PICKUPS; i++) {
         new_pickup(&pickups[i]);
-        pickups[i].wait = (uint8_t)(i * 30);
+        pickups[i].wait = (uint8_t)(i * 30 + 1);
     }
     /* Later rounds are slicker. */
     oils = trk.oil + career.round;
@@ -162,7 +181,7 @@ void items_setup(void)
         uint8_t tries = 20;
         do
             anywhere(&oil_x[i], &oil_y[i], true);
-        while (oil_clash(i) && --tries);
+        while ((oil_clash(i) || covered(oil_x[i], oil_y[i], 12)) && --tries);
         if (!tries)
             oils = i; /* no room: go without */
     }
@@ -279,8 +298,13 @@ void items_step(void)
 
     /* Each pickup, every fourth frame. */
     pickup_t *p = &pickups[clock_ & 3];
-    if (p->wait)
-        p->wait--;
+    if (p->wait) {
+        /* Try another place each turn until there's one where it shows. */
+        if (--p->wait == 0 && covered(p->x, p->y, 8)) {
+            anywhere(&p->x, &p->y, false);
+            p->wait = 1;
+        }
+    }
     else if (!racers[PLAYER].out && !racers[PLAYER].finished && close_to(me, p->x, p->y, 13))
         take(p);
 

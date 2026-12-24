@@ -35,7 +35,7 @@ static bool test_mode;
 /* Room for argv; llvm-mos skips the arguments without it. */
 void *__argv_mem(size_t size)
 {
-    static char args[256];
+    static char args[160];
     return size <= sizeof(args) ? args : NULL;
 }
 

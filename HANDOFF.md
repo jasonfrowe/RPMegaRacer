@@ -5,8 +5,8 @@
 - The manual is `docs/manual/`, 16 pages.
 - SDK 0.46. The game was rebuilt round the old physics and AI: six tracks, pickups, hazards, crashes, the garage, credits, scores, new
   graphics, music and sound. README.md lists it all; CLAUDE.md says how it's put together.
-- `tests/run.py`: 33, all passing in the emulator. All six tracks race with 3 dropped frames at most.
-- Room: 1.1 KB of RAM above the variables, of which the stack uses about 80 bytes.
+- `tests/run.py`: 34, all passing in the emulator. All six tracks race with 3 dropped frames at most.
+- Room: 1.9 KB of RAM above the variables, of which the stack uses about 80 bytes.
 - The user has played it: "much improved". Fixed since: smoke over the title, the countdown over the grid, slow rivals on FROSTBITE
   (`ai_turn` 0.90: they finish in 80-83 s, was 84-88; 72-75 was too fast), pickup messages that took the title's logo away,
   a pause menu, and rivals that take the shortcuts (`shortcut()` in `ai.c`) when the gate will be open.
@@ -25,6 +25,8 @@
 
 - **Fixed: a lap lost on FROSTBITE** (the user's find). A shortcut counted only within 26 px of one point beyond the gate; a car that
   joined the road wide of it wasn't followed any more, and crossed the line without a lap. `take_shortcut()` in `race.c`.
+
+- **Fixed: pickups, oil and gates hidden** by boost pads and kerbs (the user's find): see `lying` in CLAUDE.md.
 
 ## To check on hardware
 - That the music holds while a track loads, and while PCM samples play.

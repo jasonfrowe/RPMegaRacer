@@ -222,6 +222,46 @@ def run_race(track, drs):
         return f"rescues or crashes: {fin}"
 
 
+def lying():
+    """What lies on the road is drawn under plane 1's tiles, so it's never put where one of them is: pickups and oil, over
+    many races on each track, and the gates"""
+    def track(n):
+        g = Game("")("run 40")
+        for k in range(12):
+            g(f"poke rng_x {(k * 37 + n) % 255 + 1} {k * 91 % 256}", f"poke debug_track {n}", "wait game_state 1 900", "poke state_timer 65 0")
+            # Until each pickup has come up (dumped below only if it has)
+            g("poke autopilot 1", "run 420", "dump oil_x 6", "dump oil_y 6", "dump oils 1", "dump pickups 24", "poke game_state 0", "run 2")
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "s.txt"
+            f.write_text("\n".join(g.s) + "\n")
+            r = emu("--save-file", Path(tmp) / "t.sav", "--script", f)
+        if r.returncode:
+            return r.stderr[-300:]
+        b = bytes(int(x, 16) for x in re.findall(r"\b[0-9A-Fa-f]{2}\b", r.stdout))
+        if len(b) != 12 * 37:
+            return f"track {n}: {len(b)} bytes dumped"
+        data = (ROOT / f"tracks/built/track{n}.bin").read_bytes()
+        plane1 = data[544 + 3072:544 + 6144]
+        info = data[:-768][-8570:][6528 + 2009:]
+        things = [("gate", int.from_bytes(info[:2], "little") + 16, int.from_bytes(info[2:4], "little") + 4, 16, 4)] if info[4] else []
+        seen = 0
+        for k in range(12):
+            d = b[37 * k:37 * k + 37]
+            at = lambda i: int.from_bytes(d[i:i + 2], "little")
+            things += [("oil", at(2 * i), at(6 + 2 * i), 12, 8) for i in range(d[12])]
+            up = [i for i in range(13, 37, 6) if d[i + 5] == 0]
+            things += [("pickup", at(i), at(i + 2), 8, 8) for i in up]
+            seen += len(up)
+        for name, x, y, hw, hh in things:
+            for row in range((y - hh) >> 3, ((y + hh - 1) >> 3) + 1):
+                if any(plane1[row * 64 + ((x - hw) >> 3):row * 64 + ((x + hw - 1) >> 3) + 1]):
+                    return f"track {n}: {name} at {x},{y} is under a tile"
+        if seen < 24:
+            return f"track {n}: only {seen} pickups seen"
+    with ThreadPoolExecutor(3) as pool:
+        return "; ".join(filter(None, pool.map(track, range(1, 7))))
+
+
 def rounds():
     """Rivals lap faster each time round the tracks, and on each level"""
     def best(how):
@@ -259,6 +299,7 @@ def main():
     a = ap.parse_args()
     jobs = {**{f"race{n}": lambda n=n: run_race(n, n % 2 == 0) for n in (6, 4, 2, 5, 3, 1)}}
     jobs["rounds"] = rounds
+    jobs["lying"] = lying
     out = Path(a.out or tempfile.mkdtemp())
     out.mkdir(parents=True, exist_ok=True)
     jobs["level"] = lambda: level(out)

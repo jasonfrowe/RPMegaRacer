@@ -25,7 +25,7 @@ models for how things are done here.
 - 60 frames a second, with little to spare: `lag_frames` counts the misses. What costs is multiplying and `path_*[]` lookups for every car. So
   the AI drives two cars a frame, `progress` is kept rather than worked out, places are ranked every 4th frame, and distances use a table of squares.
 - RAM is nearly full: `llvm-nm …/RPMegaRacer.elf | grep heap_start` says where it ends, and the stack has the rest up to
-  $FF00. It uses about 80 bytes; keep 1 KB. Code is `-Oz`, but for `car.c` (`-Os`). The linker copies small functions into
+  $FF00. It uses about 80 bytes; keep 1 KB. All code is `-Oz`. The linker copies small functions into
   `race_step`: `NOINLINE` stops it. No `printf`: it's 4 KB (`log.c`).
 - XRAM is one struct, `src/xram.h`.
 
@@ -34,6 +34,8 @@ models for how things are done here.
 - `race.c` the rules, `ai.c` the rivals, `car.c` the physics, `items.c` what's on the road, `career.c` credits, upgrades and the save,
   `screens.c` the screens of text, `hud.c` text and the strip, `gfx.c` planes and sprite slots, `track.c` loading.
 - Planes: 0 the track, with shadows and cars; 1 more track tiles, with what lies on the road; 2 what cars go under, or text, with the rest of the sprites.
+- **What lies on the road is drawn under plane 1's tiles.** `make_tracks.py` gives plane 0 the tiles it may lie on, and `covered()` in `items.c`
+  turns down the few places left. The test is `lying`.
 - The title is a real race with the AI in every car, behind the logo. `sfx_quiet` keeps it silent.
 - Save: `SAVE:megaracer.dat`, written as `.new` and renamed. The user has records in one: raise `VERSION` when `save_t`
   changes, and convert the old. `reached` and `level` share a byte.

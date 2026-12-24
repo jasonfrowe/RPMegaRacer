@@ -70,8 +70,6 @@ target_sources(RPMegaRacer PRIVATE
     src/log.c
 )
 
-# What runs for every car, every frame, is worth its size.
-set_source_files_properties(src/car.c PROPERTIES COMPILE_OPTIONS "-Os")
 
 # Gamepad mapper: writes JOYSTICK.DAT for the game to read.
 add_executable(gamepad_mapper)

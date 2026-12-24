@@ -307,16 +307,31 @@ def quantise(img, colours):
     return rgb555(np.array(pal.convert("RGB")))
 
 
-def pack(img, over):
-    """track_xram_t, and a note of how it went"""
+def reach(path, gate):
+    """For each cell, how often something lying on the road may be over it. That's drawn between the planes, so
+    it would be hidden by a tile of plane 1's."""
+    n = np.zeros((H // 8, W // 8))
+    for x, y, h, l, r in zip(path["x"], path["y"], path["h"], path["l"], path["r"]):
+        a = h * math.pi / 128
+        for lane in range(-l, r + 1, 2):
+            cx, cy = x + lane * math.cos(a), y - lane * math.sin(a)
+            n[int(cy - 8) // 8:int(cy + 7) // 8 + 1, int(cx - 8) // 8:int(cx + 7) // 8 + 1] += 1
+    if gate:
+        x, y, w, h = gate["rect"]
+        n[y // 8:(y + h - 1) // 8 + 1, x // 8:(x + w - 1) // 8 + 1] += 1e6
+    return n.ravel()
+
+
+def pack(img, over, lain_on):
+    """track_xram_t, and a note of how it went. lain_on: from reach()"""
     c = quantise(img, 255)
     tiles, which, had = merge(tiles_of(c), SET_A + SET_B - 1)
     colours = np.unique(tiles)
     pal = np.zeros(256, int)
     pal[1:len(colours) + 1] = colours
     idx = (np.searchsorted(colours, tiles) + 1).astype(np.uint8)
-    # the commonest in plane 0's set
-    order = np.argsort(-np.bincount(which, minlength=len(tiles)), kind="stable")
+    # In plane 0's set, those that things lie on, then the commonest. The game puts nothing where plane 1 would hide it.
+    order = np.lexsort((-np.bincount(which, minlength=len(tiles)), -np.bincount(which, lain_on, len(tiles))))
     rank = np.argsort(order)
     tiles, idx, which = tiles[order], idx[order], rank[which]
     a = np.zeros((SET_A, 8, 8), np.uint8)
@@ -380,7 +395,7 @@ def build(n, png=None):
     path["pads"] = [(int(f * path["n"]) % path["n"], lane) for f, lane in spec.get("pads", ())]
     img, _ = paint(n, spec, theme, road, out, path)
     over = scenery.overhead(img, spec, theme, road, out, path)
-    blob, note, shown = pack(img, over)
+    blob, note, shown = pack(img, over, reach(path, gate))
 
     grass = ((road < 0) & (out > 0)).reshape(48, 8, 64, 8).mean((1, 3)) > 0.5
     ram = np.packbits(cells, axis=1).tobytes() + np.packbits(grass, axis=1).tobytes()
