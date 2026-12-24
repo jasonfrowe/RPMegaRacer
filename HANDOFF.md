@@ -2,8 +2,7 @@
 
 ## State
 - **2.0 is on `main`**, and so in the web player. `winner`, the branch it was made on, is level with it. SDK 0.46.
-- **The GitHub release `V2.0` is a draft**, with the ROM and the manual. Publishing it is the user's to do, and makes the tag. A change to the
-  game before then needs both files made and uploaded again (`gh release upload V2.0 ... --clobber`).
+- **The GitHub release `V2.0` is out**, published by the user 2026-12-24, with the ROM and the manual. What comes next is a new version.
 - README.md lists what's in the game, CLAUDE.md says how it's put together. The manual is `docs/manual/`, 16 pages; the film in README.md is
   `docs/mega_racer.gif`.
 - `tests/run.py`: 34, all passing in the emulator. All six tracks race with 3 dropped frames at most.
