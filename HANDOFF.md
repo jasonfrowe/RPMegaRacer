@@ -1,7 +1,8 @@
 # Handoff: 2026-12-24
 
 ## State
-- On branch `winner`. `main` has the old game, and so does the web player.
+- **2.0** is on `main` (merged 2026-12-24), so the web player has it. The GitHub release `V2.0` is a draft: publishing it is the user's.
+- The manual is `docs/manual/`, 16 pages.
 - SDK 0.46. The game was rebuilt round the old physics and AI: six tracks, pickups, hazards, crashes, the garage, credits, scores, new
   graphics, music and sound. README.md lists it all; CLAUDE.md says how it's put together.
 - `tests/run.py`: 33, all passing in the emulator. All six tracks race with 3 dropped frames at most.

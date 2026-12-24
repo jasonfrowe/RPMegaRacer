@@ -12,6 +12,8 @@ frames: 120
 [Play it in your browser](https://jasonfrowe.github.io/RPMegaRacer/RPMegaRacer/). On each push to `main`, `.github/workflows/web.yml` builds the game and publishes this web player and its screenshot to GitHub Pages.
 
 
+📖 **[Read the 16-page manual (5"×7" PDF)](docs/manual/RP_Mega_Racer_Manual_5x7.pdf)**
+
 ## About
 
 **RP Mega Racer** pushes the limits of the RP6502, utilizing its unique multi-core architecture to deliver a smooth 60 FPS racing experience. Featuring hardware-accelerated affine (rotating) sprites, multi-plane scrolling backgrounds, and a unique hybrid audio engine, it brings 16-bit arcade vibes to the 8-bit 6502 world.

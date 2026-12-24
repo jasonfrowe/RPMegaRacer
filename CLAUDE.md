@@ -48,5 +48,8 @@ models for how things are done here.
 - `tracks/built/` (`make_tracks.py`; MakeTrack.md), `images/{cars,sprites,title}.bin` and `src/gen/sprites.h` (`gen_sprites.py`), `music/`
   and `src/gen/sfx_ids.h`. Run them with `.venv/bin/python`. Edit the tool, not the file.
 
+- The manual: the text is `docs/manual/manual.html`; `tools/make_manual.py` takes its pictures from the built game and prints the PDF (Chrome). It
+  states points, prices and keys: keep it, README.md and `src/help.txt` in step with the game.
+
 ## Style
 - Comments say why, briefly. Follow the code around them.
