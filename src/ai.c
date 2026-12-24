@@ -20,15 +20,16 @@ static const int8_t pace[NUM_CARS] = {0, -10, 0, 8};
 #define ROUND_POWER 18
 #define ROUND_TURN 4 /* 1/32 more speed in the corners */
 #define ROUND_GRIP 5
-static uint8_t rival_round(void) { return career.round > 2 ? 2 : career.round; }
+/* EASY's rivals are tuned as a round before; EXPERT's as the next. */
+static int8_t rival_tune(void) { return (career.round > 2 ? 2 : (int8_t)career.round) + saved.level; }
 
 void ai_init(Racer *r, uint8_t n)
 {
     r->lane_home = lane_home[n];
     r->lane = r->lane_goal = r->lane_home;
-    r->skill = skill[n] + career_level() * 4 + rival_round() * ROUND_POWER;
+    r->skill = skill[n] + career_level() * 4 + rival_tune() * ROUND_POWER;
     if (n != PLAYER)
-        r->car.grip += rival_round() * ROUND_GRIP;
+        r->car.grip += rival_tune() * ROUND_GRIP;
     r->pace = pace[n];
     r->car.accel = r->skill;
 }
@@ -187,7 +188,7 @@ __attribute__((noinline)) void ai_drive(Racer *r)
             hint = path_speed[i];
     int16_t target = (int16_t)hint * 4;
     target += (int16_t)((target >> 4) * r->pace) >> 4;
-    target += (target >> 5) * (int8_t)(rival_round() * ROUND_TURN);
+    target += (target >> 5) * (int8_t)(rival_tune() * ROUND_TURN);
     if (r->finished)
         target -= target >> 2; /* cool down lap */
     if ((off || r->cut == CUT_IN) && target > CUT_SPEED)

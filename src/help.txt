@@ -13,5 +13,5 @@ Start / pause    Enter, P          Start
 DRS charges while you're behind, and fast when you're
 close behind the car ahead. Use it when the bar flashes.
 
-Grab wrenches to tune the car in the garage. Mind the oil,
+Grab wrenches to tune the car in the garage, or for points. Mind the oil,
 the tornado and the gates, and don't hit walls head on.

@@ -114,13 +114,20 @@ def win(g):
     g.shot("bought").tap("w").tap("space", 0).state(COUNTDOWN)("peek saved+3 2")
 
 
+def cash(g):
+    """Wrenches for points: five at a time, or all of them with every upgrade"""
+    g.race()("poke career 0 0").finish(1).tap().state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 12", "poke career 0 0", "poke cursor 4").tap()
+    g(f"peek career+{CAREER['wrenches']} 7", "peek career 100 0").shot("cash")(f"poke career+{CAREER['up']} 4 4 4 4").tap()
+    g(f"peek career+{CAREER['wrenches']} 0", "peek career 240 0").tap()("peek career 240 0").tap("s").shot("cashed").tap("space", 0).state(COUNTDOWN)
+
+
 def lose(g):
     """Three races lost: the end, initials, the table, and a title that works"""
     g.race()
     for k in range(3):
         g.finish(3).tap()
         if k < 2:
-            g.state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 0", "run 2", "poke cursor 4").tap("space", 0).state(RACING, 900)("run 2")
+            g.state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 0", "run 2", "poke cursor 5").tap("space", 0).state(RACING, 900)("run 2")
     g.state(OVER)("run 5", "peek current_track 1").shot("over")
 
 
@@ -164,7 +171,7 @@ def looks(track):
     return test
 
 
-TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, win, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, win, cash, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
 
 
 def run_script(name, out):
@@ -203,15 +210,32 @@ def run_race(track, drs):
 
 
 def rounds():
-    """Rivals lap faster each time round the tracks"""
-    def best(rnd):
+    """Rivals lap faster each time round the tracks, and on each level"""
+    def best(how):
         with tempfile.TemporaryDirectory() as tmp:
-            out = emu("--headless", "--phi2", 0, "--save-file", Path(tmp) / "t.sav", "--", "race", 1, "drs", "full", rnd).stdout
+            out = emu("--headless", "--phi2", 0, "--save-file", Path(tmp) / "t.sav", "--", "race", 1, "drs", "full", how).stdout
         return min(float(t) for t in re.findall(r"LAP car[1-3] lap\d+ +([\d.]+)s", out))
     with ThreadPoolExecutor(3) as pool:
-        laps = list(pool.map(best, range(3)))
-    if not laps[0] > laps[1] > laps[2]:
+        laps = list(pool.map(best, ("easy", 0, 1, 2)))
+        expert = best("expert")
+    if not laps[0] > laps[1] > laps[2] > laps[3] or not laps[1] > expert:
         return f"best laps {laps}"
+
+
+def level(out):
+    """The level is chosen on the title, and there again the next time the game is started, with the track reached. (Both are in
+    one byte of the save: the track, and 16 times the level.)"""
+    first, second = Game(out), Game(out)
+    first("run 40", "peek saved+3 1").tap("d")("peek saved+3 17").shot("expert").tap("a").tap("a")("peek saved+3 241").shot("easy")
+    first.tap("space", 0).state(COUNTDOWN)("run 5")
+    second("run 40", "peek saved+3 241")
+    with tempfile.TemporaryDirectory() as tmp:
+        for g in first, second:
+            f = Path(tmp) / "s.txt"
+            f.write_text("\n".join(g.s) + "\n")
+            r = emu("--save-file", Path(tmp) / "t.sav", "--script", f)
+            if r.returncode:
+                return r.stderr[-300:]
 
 
 def main():
@@ -224,6 +248,7 @@ def main():
     jobs["rounds"] = rounds
     out = Path(a.out or tempfile.mkdtemp())
     out.mkdir(parents=True, exist_ok=True)
+    jobs["level"] = lambda: level(out)
     jobs.update({n: lambda n=n: run_script(n, out) for n in TESTS})
     if a.list:
         return print(*jobs, sep="\n")

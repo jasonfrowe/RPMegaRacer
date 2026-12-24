@@ -22,7 +22,13 @@ typedef struct
 extern career_t career;
 
 void career_start(void);
-void career_points(uint8_t tens);
+void career_points(uint16_t tens);
+/* Wrenches for points: a few at a time, or all once there's nothing left to buy. */
+#define CASH_LOT 5
+#define CASH_TENS 20 /* each */
+bool upgrades_full(void);
+uint8_t cash_count(void); /* how many go next */
+bool cash_in(void);
 uint8_t career_level(void);           /* how good the rivals are */
 uint8_t upgrade_cost(uint8_t which);  /* wrenches; 0 when it's at the top */
 bool upgrade_buy(uint8_t which);
@@ -36,11 +42,13 @@ typedef struct
     uint16_t score;
     uint8_t races;
 } score_t;
+enum { LEVEL_EASY = -1, LEVEL_NORMAL, LEVEL_EXPERT };
 typedef struct
 {
     uint16_t magic;
     uint8_t version;
-    uint8_t reached;             /* the furthest track, 1 up: where a career may start */
+    uint8_t reached : 4;         /* the furthest track, 1 up: where a career may start */
+    int8_t level : 4;            /* a LEVEL_; 0 in saves from before there were any */
     score_t scores[SCORES];
     uint16_t best_lap[NUM_TRACKS]; /* frames; 0 for none */
     uint8_t sum;

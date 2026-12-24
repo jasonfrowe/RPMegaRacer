@@ -12,6 +12,7 @@ enum { C_NONE, C_NAVY, C_WHITE, C_GREY, C_YELLOW, C_ORANGE, C_RED, C_GREEN, C_CY
 void text(uint8_t x, uint8_t y, const char *s, uint8_t colour);
 void text_center(uint8_t y, const char *s, uint8_t colour);
 void text_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t glyph, uint8_t colour);
+void text_score(uint8_t x, uint8_t y, uint16_t tens, uint8_t colour); /* 6 wide */
 void text_box(uint8_t x, uint8_t y, uint8_t w, uint8_t h);
 void text_clear(void);
 char *put_num(char *p, uint16_t v, uint8_t width, char lead); /* and a NUL after it */

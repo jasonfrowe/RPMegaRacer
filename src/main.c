@@ -26,7 +26,7 @@ volatile uint8_t debug_track;
 uint16_t rng_x = 0xACE1;
 
 /* Test mode, for the headless emulator:
- *   rp6502-emu RPMegaRacer.rp6502 --headless --phi2 0 -- race <track> [drs] [full] [round]
+ *   rp6502-emu RPMegaRacer.rp6502 --headless --phi2 0 -- race <track> [drs] [full] [easy|expert] [round]
  * full: the player's car has every upgrade. round: 1 is the second time through the tracks.
  * The AI drives every car through one race, the console gets each lap and
  * finish, and the program exits when the player's car is home. */
@@ -53,8 +53,11 @@ static void after_load(void)
 
 static uint8_t demo = 1;
 
+static int8_t level_kept; /* as the save has it */
+
 static void enter_title(void)
 {
+    level_kept = saved.level;
     engine_stop();
     career_start();
     sfx_quiet = true;
@@ -107,6 +110,8 @@ static void title_step(void)
     }
     race_step();
     if (title_frame()) {
+        if (saved.level != level_kept)
+            save_store();
         current_track = title_track;
         start_race();
         return;
@@ -317,6 +322,10 @@ int main(int argc, char **argv)
         for (int i = 3; i < argc; i++) {
             if (argv[i][0] == 'd')
                 autopilot_drs = true;
+            else if (strcmp(argv[i], "easy") == 0)
+                saved.level = LEVEL_EASY;
+            else if (strcmp(argv[i], "expert") == 0)
+                saved.level = LEVEL_EXPERT;
             else if (argv[i][0] == 'f')
                 memset(career.up, UP_MAX, UP_COUNT);
             else

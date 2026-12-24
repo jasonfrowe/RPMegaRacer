@@ -217,7 +217,7 @@ static bool on_title(int16_t x, int16_t y, uint8_t hw, uint8_t hh)
 {
     int16_t r = x + 2 * hw, b = y + 2 * hh;
     return (r > 24 && x < 248 && b > 32 && y < 112)    /* the logo */
-           || (r > 48 && x < 272 && b > 144 && y < 184) /* PRESS START */
+           || (r > 48 && x < 272 && b > 136 && y < 184) /* PRESS START */
            || b > 224;                                 /* the help */
 }
 

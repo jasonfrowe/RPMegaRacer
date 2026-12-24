@@ -13,7 +13,7 @@ void career_start(void)
     career.credits = CREDITS;
 }
 
-void career_points(uint8_t tens)
+void career_points(uint16_t tens)
 {
     career.score = career.score > 0xFFFF - tens ? 0xFFFF : career.score + tens;
 }
@@ -38,6 +38,27 @@ bool upgrade_buy(uint8_t which)
     career.wrenches -= cost;
     career.up[which]++;
     return true;
+}
+
+bool upgrades_full(void)
+{
+    for (uint8_t i = 0; i < UP_COUNT; i++)
+        if (career.up[i] < UP_MAX)
+            return false;
+    return true;
+}
+
+uint8_t cash_count(void)
+{
+    return career.wrenches < CASH_LOT || upgrades_full() ? career.wrenches : CASH_LOT;
+}
+
+bool cash_in(void)
+{
+    uint8_t n = cash_count();
+    career.wrenches -= n;
+    career_points((uint16_t)n * CASH_TENS);
+    return n != 0;
 }
 
 /* ---- the save ---- */
@@ -78,7 +99,8 @@ void save_load(void)
         close(fd);
     }
     if (n != sizeof(saved) || saved.magic != MAGIC || saved.version != VERSION || saved.sum != sum()
-        || saved.reached < 1 || saved.reached > NUM_TRACKS)
+        || saved.reached < 1 || saved.reached > NUM_TRACKS
+        || saved.level < LEVEL_EASY || saved.level > LEVEL_EXPERT)
         defaults();
 }
 

@@ -4,8 +4,8 @@
 - On branch `winner`. `main` has the old game, and so does the web player.
 - SDK 0.46. The game was rebuilt round the old physics and AI: six tracks, pickups, hazards, crashes, the garage, credits, scores, new
   graphics, music and sound. README.md lists it all; CLAUDE.md says how it's put together.
-- `tests/run.py`: 30, all passing in the emulator. All six tracks race with 3 dropped frames at most.
-- Room: 2.2 KB of RAM above the variables, of which the stack uses about 80 bytes.
+- `tests/run.py`: 32, all passing in the emulator. All six tracks race with 3 dropped frames at most.
+- Room: 1.1 KB of RAM above the variables, of which the stack uses about 80 bytes.
 - The user has played it: "much improved". Fixed since: smoke over the title, the countdown over the grid, slow rivals on FROSTBITE
   (`ai_turn` 0.90: they finish in 80-83 s, was 84-88; 72-75 was too fast), pickup messages that took the title's logo away,
   a pause menu, and rivals that take the shortcuts (`shortcut()` in `ai.c`) when the gate will be open.
@@ -14,6 +14,8 @@
 - **Later rounds** (2026-12-24): the user's best laps with a full car were 7.46, 12.16, 7.41, 11.66, 10.00 and 13.33 s, 9-25% quicker than the
   rivals'. From the second round rivals now gain power, corner speed and grip (`ROUND_*` in `ai.c`). NEON CROSS and CALDERA are the hardest
   against those times, FROSTBITE the easiest. Not played yet. The first round is as it was.
+- **Levels**: `rival_tune()` in `ai.c`. EASY's rivals are a round behind NORMAL's, EXPERT's a round ahead, to a fourth step no one else meets.
+- **Cashing in** pays 200 points a wrench (`CASH_TENS`), five at a time, or all at once with every upgrade. A win is 1000.
 - **Difficulty.** Three rivals finish within 1 to 5 seconds of an AI-driven player's car. Can a person win track 1, and still win track 6 with
   upgrades? Rivals: `skill[]` in `ai.c`, `career_level()` in `career.c`. Prices and prizes: `upgrade_cost()`, `results_start()`.
 - **Crashes.** `CRASH_SPEED` in `race.h` is how hard a head-on hit has to be. Too often, or never?

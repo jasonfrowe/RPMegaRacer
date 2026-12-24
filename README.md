@@ -20,7 +20,8 @@ frames: 120
 
 - **Six Tracks**: a park, a desert, a harbour, ice, a neon city with a crossing, and a volcano, each with its own look and its own music. Win to open the next. After the last they come round again, with rivals who have tuned their cars too, and more oil.
 - **Pickups**: wrenches to spend, coins for points, canisters that fill your DRS.
-- **The Garage**: between races, spend wrenches on the engine, gearbox, tyres and turbo.
+- **The Garage**: between races, spend wrenches on the engine, gearbox, tyres and turbo, or cash them in for points.
+- **Three Levels**: EASY, NORMAL and EXPERT, chosen on the title. Easy pays half the points for a finish, expert double.
 - **Hazards**: oil slicks, a wandering tornado, and gates that open and shut across a shortcut. Rivals take it too, when they can.
 - **Boost Pads**: any car that crosses one gets the push, rivals too.
 - **Crashes**: go into a wall head on at full speed and the car blows up. A helicopter carries you back to the road.

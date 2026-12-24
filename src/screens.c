@@ -15,11 +15,12 @@ uint8_t title_track = 1;
 static uint16_t frames;
 static uint8_t cursor;
 
-static bool chosen(void) { return is_action_just_pressed(ACTION_FIRE) || is_action_just_pressed(ACTION_PAUSE); }
-static bool up(void) { return is_action_just_pressed(ACTION_THRUST); }
-static bool down(void) { return is_action_just_pressed(ACTION_REVERSE_THRUST); }
-static bool left(void) { return is_action_just_pressed(ACTION_ROTATE_LEFT); }
-static bool right(void) { return is_action_just_pressed(ACTION_ROTATE_RIGHT); }
+#define KEY static __attribute__((noinline)) bool
+KEY chosen(void) { return is_action_just_pressed(ACTION_FIRE) || is_action_just_pressed(ACTION_PAUSE); }
+KEY up(void) { return is_action_just_pressed(ACTION_THRUST); }
+KEY down(void) { return is_action_just_pressed(ACTION_REVERSE_THRUST); }
+KEY left(void) { return is_action_just_pressed(ACTION_ROTATE_LEFT); }
+KEY right(void) { return is_action_just_pressed(ACTION_ROTATE_RIGHT); }
 
 static const char *const track_names[NUM_TRACKS] = {"MEGA OVAL", "DUST DEVIL", "DOCKSIDE", "FROSTBITE", "NEON CROSS", "CALDERA"};
 static const char *const racer_names[NUM_CARS] = {"YOU", "BLUE BOLT", "GOLD RUSH", "VIPER"};
@@ -27,25 +28,38 @@ static const uint8_t racer_colours[NUM_CARS] = {C_RED, C_BLUE, C_YELLOW, C_GREEN
 
 /* ---- the title ---- */
 
+static const char *const level_names[3] = {"EASY", "NORMAL", "EXPERT"};
+enum { PICK_TRACK, PICK_LEVEL };
+
+static void title_row(uint8_t row, const char *s)
+{
+    uint8_t y = 20 + row, bg = cursor == row ? C_BLUE : C_NAVY;
+    text_fill(7, y, 26, 1, ' ', ON(bg, C_WHITE));
+    text(8, y, row == PICK_TRACK ? "TRACK" : "LEVEL", ON(bg, C_SILVER));
+    text(16, y, s, ON(bg, C_WHITE));
+    if (cursor == row) {
+        text(14, y, "\x11", ON(bg, C_YELLOW));
+        text(31, y, "\x10", ON(bg, C_YELLOW));
+    }
+}
+
 static void title_pick(void)
 {
-    char buf[] = "< 1  TRACK       >";
-    text_fill(8, 21, 24, 1, ' ', ON(C_NAVY, C_CYAN));
     if (saved.reached < 2) {
-        text_center(21, "WIN TO OPEN THE NEXT TRACK", ON(C_NAVY, C_GREY));
-        return;
+        text_fill(7, 20, 26, 1, ' ', ON(C_NAVY, C_GREY));
+        text_center(20, "WIN TO OPEN THE NEXT TRACK", ON(C_NAVY, C_GREY));
+    } else {
+        title_row(PICK_TRACK, track_names[title_track - 1]);
     }
-    buf[2] = (char)('0' + title_track);
-    memcpy(buf + 5, "           ", 11);
-    memcpy(buf + 5, track_names[title_track - 1], strlen(track_names[title_track - 1]));
-    text_center(21, buf, ON(C_NAVY, C_CYAN));
+    title_row(PICK_LEVEL, level_names[saved.level + 1]);
 }
 
 void title_start(void)
 {
     frames = 0;
+    cursor = saved.reached < 2 ? PICK_LEVEL : PICK_TRACK;
     text_clear();
-    text_fill(6, 18, 28, 5, ' ', ON(C_NAVY, C_WHITE));
+    text_fill(6, 17, 28, 6, ' ', ON(C_NAVY, C_WHITE));
     title_pick();
     text_fill(0, 28, TXT_COLS, 2, ' ', BAR);
     text_center(28, "STEER  A GAS  B BRAKE  X DRS  Y RESCUE", ON(C_NAVY, C_SILVER));
@@ -56,12 +70,21 @@ bool title_frame(void)
 {
     rng_u8(); /* so that when START is pressed makes a difference */
     frames++;
-    text_center(19, (frames & 32) ? "PRESS START" : "           ", ON(C_NAVY, C_WHITE));
-    if (saved.reached > 1 && (left() || right())) {
-        if (right())
+    text_center(18, (frames & 32) ? "PRESS START" : "           ", ON(C_NAVY, C_WHITE));
+    bool l = left(), r = right(), move = (up() || down()) && saved.reached > 1;
+    if (move)
+        cursor ^= 1;
+    else if (l || r) {
+        if (cursor == PICK_LEVEL) {
+            int8_t v = saved.level + (r ? 1 : -1); /* kept in the save when the race starts */
+            saved.level = v > LEVEL_EXPERT ? LEVEL_EASY : v < LEVEL_EASY ? LEVEL_EXPERT : v;
+        } else if (r) {
             title_track = title_track >= saved.reached ? 1 : title_track + 1;
-        else
+        } else {
             title_track = title_track <= 1 ? saved.reached : title_track - 1;
+        }
+    }
+    if (move || l || r) {
         title_pick();
         sfx_quiet = false;
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
@@ -81,7 +104,9 @@ void results_start(void)
     frames = 0;
     prize = spanners[p->place - 1];
     bonus = 0;
-    career_points(points[p->place - 1]);
+    /* EASY pays half, EXPERT double. */
+    uint8_t pay = points[p->place - 1];
+    career_points(saved.level < 0 ? pay >> 1 : saved.level > 0 ? pay << 1 : pay);
     career.wrenches = career.wrenches + prize > 99 ? 99 : career.wrenches + prize;
     if (p->best && (!saved.best_lap[current_track - 1] || p->best < saved.best_lap[current_track - 1])) {
         saved.best_lap[current_track - 1] = p->best;
@@ -137,20 +162,36 @@ void results_frame(void)
 /* ---- the garage ---- */
 
 static const char *const up_names[UP_COUNT] = {"ENGINE", "GEARBOX", "TYRES", "TURBO"};
-static const char *const up_notes[UP_COUNT + 1] = {
-    "MORE TOP SPEED", "QUICKER OUT OF THE CORNERS", "MORE GRIP, SHORTER SKIDS", "LONGER, STRONGER DRS", "ON TO THE GRID"};
+enum { SHOP_CASH = UP_COUNT, SHOP_RACE, SHOP_ROWS };
+static const char *const up_notes[SHOP_ROWS] = {
+    "MORE TOP SPEED", "QUICKER OUT OF THE CORNERS", "MORE GRIP, SHORTER SKIDS", "LONGER, STRONGER DRS", "WRENCHES FOR POINTS", "ON TO THE GRID"};
 
 static void shop_draw(void)
 {
-    char buf[8];
+    char buf[12];
     buf[0] = 'x';
     put_num(buf + 1, career.wrenches, 2, '0');
     text(31, 5, buf, ON(C_NAVY, C_YELLOW));
-    for (uint8_t i = 0; i <= UP_COUNT; i++) {
+    text(5, 6, "SCORE", ON(C_NAVY, C_GREY));
+    text_score(11, 6, career.score, ON(C_NAVY, C_YELLOW));
+    for (uint8_t i = 0; i < SHOP_ROWS; i++) {
         uint8_t y = 8 + i * 2, bg = i == cursor ? C_BLUE : C_NAVY;
         text_fill(5, y, 30, 1, ' ', ON(bg, C_WHITE));
         text(5, y, i == cursor ? "\x10" : " ", ON(bg, C_YELLOW));
-        if (i == UP_COUNT) {
+        if (i == SHOP_CASH) {
+            uint8_t n = cash_count();
+            text(7, y, "CASH IN", ON(bg, n ? C_WHITE : C_GREY));
+            if (n) {
+                buf[0] = 'x';
+                put_num(buf + 1, n, 2, '0');
+                text(17, y, buf, ON(bg, C_YELLOW));
+                put_num(buf, n * CASH_TENS, 4, ' ');
+                memcpy(buf + 4, "0 PTS", 6);
+                text(23, y, buf, ON(bg, C_GREEN));
+            }
+            continue;
+        }
+        if (i == SHOP_RACE) {
             text(7, y, "RACE!", ON(bg, C_GREEN));
             break;
         }
@@ -165,18 +206,18 @@ static void shop_draw(void)
             text(28, y, "MAX", ON(bg, C_GREEN));
         }
     }
-    text_fill(4, 19, 32, 1, ' ', ON(C_NAVY, C_WHITE));
-    text_center(19, up_notes[cursor], ON(C_NAVY, C_SILVER));
+    text_fill(4, 20, 32, 1, ' ', ON(C_NAVY, C_WHITE));
+    text_center(20, up_notes[cursor], ON(C_NAVY, C_SILVER));
 }
 
 void shop_start(void)
 {
     frames = 0;
-    cursor = career.wrenches >= 2 ? 0 : UP_COUNT;
+    cursor = !career.wrenches ? SHOP_RACE : upgrades_full() ? SHOP_CASH : career.wrenches >= 2 ? 0 : SHOP_RACE;
     sprites_hide();
     text_clear();
     text_box(2, 2, 36, 25);
-    text(5, 5, "THE GARAGE", ON(C_NAVY, C_CYAN));
+    text(5, 4, "THE GARAGE", ON(C_NAVY, C_CYAN));
     text(5, 22, "NEXT:", ON(C_NAVY, C_GREY));
     text(11, 22, track_names[current_track - 1], ON(C_NAVY, C_WHITE));
     text(5, 24, "BEST LAP", ON(C_NAVY, C_GREY));
@@ -198,14 +239,14 @@ bool shop_frame(void)
 {
     frames++;
     if (up() || down()) {
-        cursor = down() ? (cursor == UP_COUNT ? 0 : cursor + 1) : (cursor ? cursor - 1 : UP_COUNT);
+        cursor = down() ? (cursor == SHOP_RACE ? 0 : cursor + 1) : (cursor ? cursor - 1 : SHOP_RACE);
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
         shop_draw();
     }
     if (chosen() && frames > 10) {
-        if (cursor == UP_COUNT)
+        if (cursor == SHOP_RACE)
             return true;
-        sfx_play(upgrade_buy(cursor) ? SFX_BUY : SFX_DENY, SFX_PRI_EVENT);
+        sfx_play((cursor == SHOP_CASH ? cash_in() : upgrade_buy(cursor)) ? SFX_BUY : SFX_DENY, SFX_PRI_EVENT);
         shop_draw();
     }
     return false;
@@ -228,9 +269,7 @@ void over_start(void)
     text_box(5, 7, 30, 15);
     text_center(9, "GAME OVER", ON(C_NAVY, C_RED));
     text(10, 11, "SCORE", ON(C_NAVY, C_GREY));
-    put_num(buf, career.score, 5, ' ');
-    memcpy(buf + 5, "0", 2);
-    text(23, 11, buf, ON(C_NAVY, C_YELLOW));
+    text_score(23, 11, career.score, ON(C_NAVY, C_YELLOW));
     text(10, 12, "RACES WON", ON(C_NAVY, C_GREY));
     put_num(buf, career.races, 3, ' ');
     text(26, 12, buf, ON(C_NAVY, C_WHITE));
@@ -279,9 +318,7 @@ void scores_start(int8_t mark)
         put_num(buf, i + 1, 1, ' ');
         text(8, y, buf, c);
         text(12, y, saved.scores[i].name, c);
-        put_num(buf, saved.scores[i].score, 5, ' ');
-        memcpy(buf + 5, "0", 2);
-        text(18, y, buf, c);
+        text_score(18, y, saved.scores[i].score, c);
         put_num(buf, saved.scores[i].races, 2, ' ');
         memcpy(buf + 2, " WON", 5);
         text(26, y, buf, ON(C_NAVY, C_GREY));

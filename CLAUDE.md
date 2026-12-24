@@ -17,7 +17,7 @@ models for how things are done here.
 - A new feature or a fixed bug gets a test there. **`CAR` and `CAREER` in run.py are byte offsets into `Racer` and `career_t`**: change
   a struct, change them.
 - Runs stop on CPU time, not the clock: a busy computer stretches a 13 s race to 50 s.
-- `tools/simrace.sh TRACK [drs] [full] [ROUND]` for one race (full: every upgrade; ROUND 1 is the second time round). To judge the
+- `tools/simrace.sh TRACK [drs] [full] [easy|expert] [ROUND]` for one race (full: every upgrade; ROUND 1 is the second time round). To judge the
   rivals use `drs full`: rubber banding slows them when the player's car trails; `python3 tools/playtest.py race --track N --out DIR` for a look; `tools/wallskim.c` drives
   along the walls natively (it scores low on NEON CROSS, whose walls stop at the crossing).
 
@@ -35,7 +35,8 @@ models for how things are done here.
   `screens.c` the screens of text, `hud.c` text and the strip, `gfx.c` planes and sprite slots, `track.c` loading.
 - Planes: 0 the track, with shadows and cars; 1 more track tiles, with what lies on the road; 2 what cars go under, or text, with the rest of the sprites.
 - The title is a real race with the AI in every car, behind the logo. `sfx_quiet` keeps it silent.
-- Save: `SAVE:megaracer.dat`, written as `.new` and renamed. Raise `VERSION` when `save_t` changes.
+- Save: `SAVE:megaracer.dat`, written as `.new` and renamed. The user has records in one: raise `VERSION` when `save_t`
+  changes, and convert the old. `reached` and `level` share a byte.
 
 ## Sound
 - OPL2: music only, all nine channels, streamed from `music/*.vgm`. PSG 0-3: engines and tyres (`engine.c`). PSG 4-7: effects (`sfx.c`). PCM:

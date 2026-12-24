@@ -74,6 +74,17 @@ char *put_time(char *p, uint16_t frames)
     return put_num(p, (frames % 60) * 5 / 3, 2, '0');
 }
 
+void text_score(uint8_t x, uint8_t y, uint16_t tens, uint8_t colour)
+{
+    char buf[7];
+    put_num(buf, tens, 5, ' ');
+    buf[5] = '0';
+    buf[6] = 0;
+    if (!tens)
+        buf[4] = ' ';
+    text(x, y, buf, colour);
+}
+
 static const char *const ordinal[] = {"1ST", "2ND", "3RD", "4TH"};
 static uint8_t turn, message_left;
 
@@ -162,11 +173,7 @@ void hud_race(void)
         buf[0] = 'x';
         put_num(buf + 1, career.wrenches, 2, '0');
         text(28, 0, buf, BAR);
-        put_num(buf, career.score, 5, ' ');
-        memcpy(buf + 5, "0", 2);
-        if (!career.score)
-            buf[4] = ' ';
-        text(33, 0, buf, ON(C_NAVY, C_YELLOW));
+        text_score(33, 0, career.score, ON(C_NAVY, C_YELLOW));
         for (uint8_t i = 0; i < 3; i++)
             text_fill(26 + i, 1, 1, 1, 0x03, ON(C_NAVY, i < career.credits ? C_RED : C_EDGE));
         break;
