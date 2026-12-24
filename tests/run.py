@@ -97,12 +97,25 @@ def rescue(g):
     g.race().tap("r")("wait stat_rescues 1 120", "peek stat_crashes 0")
 
 
+def no_pickups(g):
+    """None on the road for a while: their points would spoil a count"""
+    return g(*[f"poke pickups+{6 * i + 5} 255" for i in range(4)])
+
+
 def gate(g):
     """CALDERA's shortcut: shut it's a wall; open, it leads to a later part of the lap"""
     g.race(6).place(112, 180, heading=128).poke("wp", 40).poke("lap", 1)
     g("wait gate_open 0 1200", "press space", "run 40", "release space").shot("gate_shut")
-    g("wait gate_open 1 1200", "poke career 0 0").place(112, 178, vy=400, heading=128)
+    no_pickups(g("wait gate_open 1 1200", "poke career 0 0")).place(112, 178, vy=400, heading=128)
     g("press space", "wait career 25 120", "release space").shot("gate_through")
+
+
+def join(g):
+    """However the car comes out of FROSTBITE's shortcut, it's counted: else the lap is lost"""
+    g.race(4)("poke no_crash 1")
+    # 34 px from where the line joins the road again, to one side: then on along the road
+    no_pickups(g("wait gate_open 1 1200")).poke("wp", 130).poke("lap", 2).place(400, 181)("poke career 0 0", "run 1")
+    g.place(432, 144, vx=300, vy=0x10000 - 200, heading=224)("run 3").shot("join")("wait career 25 40")
 
 
 def win(g):
@@ -171,7 +184,7 @@ def looks(track):
     return test
 
 
-TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, win, cash, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, cash, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
 
 
 def run_script(name, out):

@@ -35,6 +35,7 @@ uint8_t stat_rescues[NUM_CARS];
 uint8_t stat_crashes[NUM_CARS];
 uint16_t race_clock;
 static uint8_t ticks, wrong_way;
+static uint8_t through; /* a bit for each car that's past the gate, and not yet back on the road */
 
 /* After wp or lap changes: it's asked for a lot, and it's a multiply. */
 NOINLINE static void count_progress(Racer *r)
@@ -129,7 +130,7 @@ void race_setup(void)
         square[i] = square[i - 1] + 2 * i - 1;
     memset(stat_crashes, 0, sizeof(stat_crashes));
     race_clock = 0;
-    ticks = wrong_way = 0;
+    ticks = wrong_way = through = 0;
     rescue_cooldown = 0;
     player_steer = 0;
     paused = false;
@@ -188,6 +189,7 @@ void race_airlift(Racer *r, bool wreck)
 {
     uint8_t n = (uint8_t)(r - racers);
     Car *c = &r->car;
+    through &= ~(1 << n);
     r->out = OUT_WAIT;
     r->out_left = WAIT_FRAMES;
     r->boost = 0;
@@ -398,19 +400,27 @@ static void effects(uint8_t i)
     }
 }
 
-/* A shortcut: from before its gate to after it, the points between are skipped. */
+/* A shortcut: from before its gate to after it, the points between are skipped. The far side is a wide road, that may be
+ * joined at any angle: missing it would lose the car a whole lap. */
 static void take_shortcut(Racer *r)
 {
-    if (!trk.gate_w || r->wp + 12 < trk.gate_from || r->wp >= trk.gate_to)
+    if (!trk.gate_w)
         return;
+    uint8_t bit = 1 << (r - racers);
+    if (r->wp + 12 < trk.gate_from || r->wp >= trk.gate_to) {
+        through &= ~bit;
+        return;
+    }
     int16_t px = PX(r->car.x), py = PX(r->car.y);
-    /* Through the gate's own rect, and out on the far side. */
-    static uint8_t through;
     if (px >= (int16_t)trk.gate_x && px < (int16_t)(trk.gate_x + trk.gate_w) && py >= (int16_t)trk.gate_y && py < (int16_t)(trk.gate_y + trk.gate_h))
-        through |= 1 << (r - racers);
-    if ((through & 1 << (r - racers)) && dist2(px, py, trk.gate_to) < 26 * 26) {
-        through &= ~(1 << (r - racers));
-        r->wp = trk.gate_to;
+        through |= bit;
+    if (!(through & bit))
+        return;
+    for (uint8_t i = trk.gate_to - 3; i <= trk.gate_to + 12; i += 3) {
+        if (dist2(px, py, i) >= 30 * 30)
+            continue;
+        through &= ~bit;
+        r->wp = i;
         count_progress(r);
         r->idle = 0;
         if (race_log)
@@ -420,6 +430,7 @@ static void take_shortcut(Racer *r)
             hud_message("SHORTCUT! +250", C_GREEN, 60);
             sfx_play(SFX_COIN, SFX_PRI_EVENT);
         }
+        return;
     }
 }
 
