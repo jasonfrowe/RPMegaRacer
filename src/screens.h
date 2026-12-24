@@ -1,0 +1,21 @@
+#ifndef SCREENS_H
+#define SCREENS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The screens of text. Each has a start, and a frame that says when it's done with. */
+void title_start(void);
+bool title_frame(void);          /* true: start a career at title_track */
+extern uint8_t title_track;
+
+void results_start(void);
+void results_frame(void);
+void shop_start(void);
+bool shop_frame(void);
+void over_start(void);
+bool over_frame(void);
+void scores_start(int8_t mark);
+bool scores_frame(void);
+
+#endif

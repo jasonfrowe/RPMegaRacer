@@ -1,158 +1,174 @@
 #include <rp6502.h>
 #include <string.h>
+#include "career.h"
+#include "gfx.h"
 #include "hud.h"
 #include "race.h"
 #include "track.h"
 #include "xram.h"
 
-void hud_print(uint8_t x, uint8_t y, const char *str, uint8_t fg, uint8_t bg)
+__attribute__((noinline)) void text(uint8_t x, uint8_t y, const char *s, uint8_t colour)
 {
-    if (y >= HUD_ROWS || x >= HUD_COLS)
-        return;
-    RIA.addr0 = XRAM_HUD + (y * HUD_COLS + x) * sizeof(mode1_8bpp_data_t);
+    RIA.addr0 = XRAM_TXT + (y * TXT_COLS + x) * sizeof(mode1_4bpp_data_t);
     RIA.step0 = 1;
-    while (*str && x < HUD_COLS) {
-        RIA.rw0 = (uint8_t)*str++;
-        RIA.rw0 = fg;
-        RIA.rw0 = bg;
-        x++;
+    while (*s) {
+        RIA.rw0 = (uint8_t)*s++;
+        RIA.rw0 = colour;
     }
 }
 
-void hud_center(uint8_t y, const char *str, uint8_t fg)
+__attribute__((noinline)) void text_center(uint8_t y, const char *s, uint8_t colour)
 {
-    hud_print((uint8_t)((HUD_COLS - strlen(str)) / 2), y, str, fg, HUD_COL_BG);
+    text((uint8_t)((TXT_COLS - strlen(s)) / 2), y, s, colour);
 }
 
-void hud_clear_row(uint8_t y)
+__attribute__((noinline)) void text_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t glyph, uint8_t colour)
 {
-    xram0_set(XRAM_HUD + y * HUD_COLS * sizeof(mode1_8bpp_data_t), 0,
-              HUD_COLS * sizeof(mode1_8bpp_data_t));
+    while (h--) {
+        RIA.addr0 = XRAM_TXT + (y++ * TXT_COLS + x) * sizeof(mode1_4bpp_data_t);
+        RIA.step0 = 1;
+        for (uint8_t i = 0; i < w; i++) {
+            RIA.rw0 = glyph;
+            RIA.rw0 = colour;
+        }
+    }
 }
 
-void hud_clear(void)
+/* A panel with a double line round it (code page 437). */
+void text_box(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
 {
-    xram0_set(XRAM_HUD, 0, HUD_ROWS * HUD_COLS * sizeof(mode1_8bpp_data_t));
+    const uint8_t c = ON(C_NAVY, C_BLUE);
+    text_fill(x, y, w, h, ' ', c);
+    text_fill(x + 1, y, w - 2, 1, 0xCD, c);
+    text_fill(x + 1, y + h - 1, w - 2, 1, 0xCD, c);
+    text_fill(x, y + 1, 1, h - 2, 0xBA, c);
+    text_fill(x + w - 1, y + 1, 1, h - 2, 0xBA, c);
+    text_fill(x, y, 1, 1, 0xC9, c);
+    text_fill(x + w - 1, y, 1, 1, 0xBB, c);
+    text_fill(x, y + h - 1, 1, 1, 0xC8, c);
+    text_fill(x + w - 1, y + h - 1, 1, 1, 0xBC, c);
 }
 
-static char *put2(char *p, uint8_t v)
+void text_clear(void)
 {
-    *p++ = (char)('0' + v / 10);
-    *p++ = (char)('0' + v % 10);
-    return p;
+    xram0_set(XRAM_TXT, 0, TXT_ROWS * TXT_COLS * sizeof(mode1_4bpp_data_t));
+}
+
+__attribute__((noinline)) char *put_num(char *p, uint16_t v, uint8_t width, char lead)
+{
+    p[width] = 0;
+    for (uint8_t i = width; i--;) {
+        p[i] = (v || i == width - 1) ? (char)('0' + v % 10) : lead;
+        v /= 10;
+    }
+    return p + width;
+}
+
+char *put_time(char *p, uint16_t frames)
+{
+    uint16_t s = frames / 60;
+    *p++ = (char)('0' + s / 60 % 10);
+    *p++ = ':';
+    p = put_num(p, s % 60, 2, '0');
+    *p++ = '.';
+    return put_num(p, (frames % 60) * 5 / 3, 2, '0');
 }
 
 static const char *const ordinal[] = {"1ST", "2ND", "3RD", "4TH"};
-static uint8_t hud_turn;
+static uint8_t turn, message_left;
+
+void hud_start(void)
+{
+    text_fill(0, 0, TXT_COLS, 2, ' ', BAR);
+    text_fill(0, 2, TXT_COLS, 1, ' ', C_NONE);
+    message_left = 0;
+    turn = 0;
+    gfx_view(VIEW_RACE);
+    for (uint8_t i = 0; i < 8; i++)
+        hud_race();
+}
+
+void hud_message(const char *s, uint8_t colour, uint8_t frames)
+{
+    /* The race behind the title or the results mustn't bring its messages up over them. */
+    if (game_state != STATE_COUNTDOWN && game_state != STATE_RACING)
+        return;
+    text_fill(0, 2, TXT_COLS, 1, ' ', C_NONE);
+    uint8_t w = (uint8_t)strlen(s), x = (uint8_t)((TXT_COLS - w) / 2);
+    text_fill(x - 1, 2, w + 2, 1, ' ', ON(C_NAVY, colour));
+    text(x, 2, s, ON(C_NAVY, colour));
+    message_left = frames;
+    gfx_view(VIEW_MESSAGE);
+}
 
 void hud_race(void)
 {
     const Racer *p = &racers[PLAYER];
     char buf[16];
 
-    /* The clock every frame; the rest takes turns, to spread the work. */
-    char *q = put2(buf, race_minutes);
-    *q++ = ':';
-    q = put2(q, race_seconds);
-    *q++ = ':';
-    q = put2(q, (uint8_t)(race_frames * 5 / 3)); /* hundredths */
-    *q = 0;
-    hud_print(16, 0, buf, HUD_COL_WHITE, HUD_COL_BG);
+    if (message_left && --message_left == 0)
+        gfx_view(VIEW_RACE);
 
-    switch (hud_turn++ & 3) {
+    /* A part a frame, to spread the work: the clock every other one. */
+    turn++;
+    if (turn & 1) {
+        put_time(buf, race_clock);
+        text(11, 0, buf, BAR);
+        return;
+    }
+    switch (turn >> 1 & 3) {
     case 0: {
-        /* LAP 1/5 and POS 1ST */
-        int8_t lap = p->lap < 1 ? 1 : (p->lap > LAPS ? LAPS : p->lap);
+        int8_t lap = p->lap < 1 ? 1 : p->lap > trk.laps ? trk.laps : p->lap;
         memcpy(buf, "LAP 1/5", 8);
         buf[4] = (char)('0' + lap);
-        buf[6] = (char)('0' + LAPS);
-        hud_print(1, 0, buf, lap == LAPS ? HUD_COL_YELLOW : HUD_COL_WHITE, HUD_COL_BG);
-        hud_print(32, 0, "POS", HUD_COL_WHITE, HUD_COL_BG);
-        hud_print(36, 0, ordinal[p->place - 1], p->place == 1 ? HUD_COL_GREEN : HUD_COL_YELLOW, HUD_COL_BG);
+        buf[6] = (char)('0' + trk.laps);
+        text(1, 0, buf, lap == trk.laps ? ON(C_NAVY, C_YELLOW) : BAR);
+        text(21, 0, ordinal[p->place - 1], ON(C_NAVY, p->place == 1 ? C_GREEN : C_YELLOW));
         break;
     }
     case 1: {
-        /* DRS [==========] and its state */
+        /* DRS: a bar, and its state */
         uint8_t seg, col;
         const char *state;
         if (p->drs_timer) {
-            seg = (uint8_t)((p->drs_timer * 10 + DRS_TIME - 1) / DRS_TIME);
-            col = HUD_COL_YELLOW;
+            uint8_t part = (uint8_t)(drs_time() / 10);
+            seg = (uint8_t)((p->drs_timer + part - 1) / part);
+            col = C_YELLOW;
             state = "OPEN    ";
         } else if (p->drs_charge >= DRS_FULL) {
             seg = 10;
-            col = (RIA.vsync & 8) ? HUD_COL_CYAN : HUD_COL_WHITE;
-            state = "READY   ";
+            col = (turn & 16) ? C_CYAN : C_WHITE;
+            state = "READY!  ";
         } else {
             seg = (uint8_t)(p->drs_charge / (DRS_FULL / 10));
-            col = p->drs_in_range ? HUD_COL_GREEN : HUD_COL_RED;
-            state = p->drs_in_range ? "IN RANGE" : (p->place == 1 ? "LEADING " : "        ");
+            col = p->drs_in_range ? C_GREEN : C_ORANGE;
+            state = p->drs_in_range ? "IN RANGE" : p->place == 1 ? "LEADING " : "        ";
         }
-        char bar[13];
-        bar[0] = '[';
-        for (uint8_t i = 1; i <= 10; i++)
-            bar[i] = i <= seg ? (char)0xDB : '-';
-        bar[11] = ']';
-        bar[12] = 0;
-        hud_print(1, 1, "DRS", HUD_COL_WHITE, HUD_COL_BG);
-        hud_print(5, 1, bar, col, HUD_COL_BG);
-        hud_print(18, 1, state, col, HUD_COL_BG);
+        text(1, 1, "DRS", BAR);
+        if (seg > 10) seg = 10;
+        text_fill(5, 1, 10, 1, 0xB0, ON(C_NAVY, C_EDGE));
+        text_fill(5, 1, seg, 1, 0xDB, ON(C_NAVY, col));
+        text(16, 1, state, ON(C_NAVY, col));
         break;
     }
     case 2: {
-        /* Speed, about MPH */
         int16_t sp = p->car.speed < 0 ? -p->car.speed : p->car.speed;
-        uint8_t mph = (uint8_t)(sp >> 2);
-        buf[0] = (char)(mph >= 100 ? '0' + mph / 100 : ' ');
-        buf[1] = (char)(mph >= 10 ? '0' + mph / 10 % 10 : ' ');
-        buf[2] = (char)('0' + mph % 10);
-        memcpy(buf + 3, " MPH", 5);
-        hud_print(32, 1, buf, HUD_COL_CYAN, HUD_COL_BG);
+        put_num(buf, (uint16_t)sp >> 2, 3, ' ');
+        text(33, 1, buf, ON(C_NAVY, C_CYAN));
+        text(36, 1, "MPH", ON(C_NAVY, C_GREY));
         break;
     }
     case 3:
-        if (p->lap == LAPS && !p->finished)
-            hud_center(4, (RIA.vsync & 16) ? "FINAL LAP" : "         ", HUD_COL_YELLOW);
-        else
-            hud_clear_row(4);
+        buf[0] = 'x';
+        put_num(buf + 1, career.wrenches, 2, '0');
+        text(28, 0, buf, BAR);
+        put_num(buf, career.score, 5, ' ');
+        memcpy(buf + 5, "0", 2);
+        if (!career.score)
+            buf[4] = ' ';
+        text(33, 0, buf, ON(C_NAVY, C_YELLOW));
+        for (uint8_t i = 0; i < 3; i++)
+            text_fill(26 + i, 1, 1, 1, 0x03, ON(C_NAVY, i < career.credits ? C_RED : C_EDGE));
         break;
-    }
-}
-
-void hud_countdown(uint16_t t)
-{
-    /* t counts down from 240: 3, 2, 1 a second each, then GO. */
-    if (t > 180)
-        hud_center(13, "  3  ", HUD_COL_RED);
-    else if (t > 120)
-        hud_center(13, "  2  ", HUD_COL_YELLOW);
-    else if (t > 60)
-        hud_center(13, "  1  ", HUD_COL_WHITE);
-    else
-        hud_center(13, " GO! ", HUD_COL_GREEN);
-}
-
-void hud_title(void)
-{
-    static const uint8_t rainbow[] = {
-        196, 202, 208, 214, 220, 226, 190, 154, 118, 82, 46, 47, 48, 49, 50,
-        51, 45, 39, 33, 27, 21, 57, 93, 129, 165, 201, 200, 199, 198, 197,
-    };
-    uint8_t col = rainbow[(RIA.vsync >> 2) % sizeof(rainbow)];
-    hud_center(18, " PRESS FIRE TO START ", col);
-}
-
-void hud_results(void)
-{
-    const Racer *p = &racers[PLAYER];
-    hud_center(11, " RACE FINISHED ", HUD_COL_CYAN);
-    if (p->place == 1) {
-        hud_center(13, " YOU WON! ", HUD_COL_GREEN);
-        hud_center(15, current_track < NUM_TRACKS ? " ON TO THE NEXT TRACK " : " CHAMPION OF EVERY TRACK ", HUD_COL_YELLOW);
-    } else {
-        char buf[] = " YOU FINISHED 0TH ";
-        memcpy(buf + 14, ordinal[p->place - 1], 3);
-        hud_center(13, buf, HUD_COL_RED);
-        hud_center(15, " WIN TO ADVANCE ", HUD_COL_GREY);
     }
 }

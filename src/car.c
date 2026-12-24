@@ -141,6 +141,8 @@ void car_place(Car *c, int16_t x, int16_t y, uint8_t heading)
     c->steer = 0;
     c->gas = c->brake = false;
     c->wall_hit = c->car_hit = 0;
+    c->extra = c->slip = 0;
+    c->impact = c->slide = 0;
     if (car_blocked(x, y))
         car_unstick(c);
 }
@@ -179,7 +181,12 @@ void car_update(Car *c)
     if (sp > SPEED_REF)
         sp = SPEED_REF;
     int16_t rate = TURN_SLOW + (int16_t)((((sp >> 1) * ((TURN_FAST - TURN_SLOW) >> 3))) >> 5);
-    c->heading += (int16_t)((rate * c->steer) >> 4);
+    if (c->slip) {
+        c->slip--;
+        c->heading += (int16_t)c->spin << 8;
+    } else {
+        c->heading += (int16_t)((rate * c->steer) >> 4);
+    }
 
     uint8_t a = (uint8_t)(c->heading >> 8);
     int8_t s = SIN(a);
@@ -190,7 +197,9 @@ void car_update(Car *c)
     /* Grip: bleed off the sideways part of the velocity. Right of the
      * heading is (cos, -sin). */
     int16_t lat = mulsc(vx, co) - mulsc(vy, s);
-    int16_t dl = (int16_t)(((lat >> 2) * (on_grass ? GRIP_GRASS : GRIP_ROAD)) >> 6);
+    uint8_t grip = c->slip ? GRIP_SLIP : on_grass ? GRIP_GRASS : c->grip;
+    int16_t dl = (int16_t)(((lat >> 2) * grip) >> 6);
+    c->slide = lat < 0 ? -lat : lat;
     vx -= mulsc(dl, co);
     vy += mulsc(dl, s);
 
@@ -198,7 +207,9 @@ void car_update(Car *c)
     uint16_t power = 0;
     int8_t dir = 0;
     if (c->gas) {
-        power = c->accel;
+        power = c->accel + c->extra;
+        if (power > 510)
+            power = 510; /* or the sum below overflows */
         dir = 1;
     } else if (c->brake) {
         /* Brakes bite harder than the engine; once stopped, reverse slowly. */
@@ -225,6 +236,8 @@ void car_update(Car *c)
         vx = decay(vx, GRASS_DRAG_SHIFT);
         vy = decay(vy, GRASS_DRAG_SHIFT);
     }
+    if (c->slip)
+        power = 1; /* sliding never stops short */
     if (!power && vx > -8 && vx < 8 && vy > -8 && vy < 8)
         vx = vy = 0;
     if (vx > V_MAX) vx = V_MAX;
@@ -259,7 +272,9 @@ void car_update(Car *c)
                 hit_y = true;
         }
     }
+    c->impact = 0;
     if (hit_x) {
+        c->impact = ax;
         /* A wall across x: up is heading 0, down 128. */
         align_to_wall(c, vy >= 0 ? 128 : 0, vy);
         vy = scrape(vy, vx);
@@ -267,6 +282,8 @@ void car_update(Car *c)
         c->wall_hit = 8;
     }
     if (hit_y) {
+        if (ay > c->impact)
+            c->impact = ay;
         /* A wall across y: left is heading 64, right 192. */
         align_to_wall(c, vx >= 0 ? 192 : 64, vx);
         vx = scrape(vx, vy);

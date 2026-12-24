@@ -1,6 +1,6 @@
 RP MEGA RACER
 Top-down arcade racing for the Picocomputer 6502.
-Win a 5 lap race to move on to the next track.
+Win to open the next track; losing costs a credit.
 
                  Keyboard          Gamepad
 Steer            Left / Right, A D d-pad / left stick
@@ -12,3 +12,6 @@ Start / pause    Enter, P          Start
 
 DRS charges while you're behind, and fast when you're
 close behind the car ahead. Use it when the bar flashes.
+
+Grab wrenches to tune the car in the garage. Mind the oil,
+the tornado and the gates, and don't hit walls head on.

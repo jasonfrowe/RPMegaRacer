@@ -1,28 +1,25 @@
 #ifndef HUD_H
 #define HUD_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
-/* ANSI colours of the built-in text palette. */
-#define HUD_COL_BG 0
-#define HUD_COL_GREY 7
-#define HUD_COL_DARK 8
-#define HUD_COL_RED 9
-#define HUD_COL_GREEN 10
-#define HUD_COL_YELLOW 11
-#define HUD_COL_BLUE 12
-#define HUD_COL_MAGENTA 13
-#define HUD_COL_CYAN 14
-#define HUD_COL_WHITE 15
+/* Colours of the text (gfx.c). 0 is see-through. */
+enum { C_NONE, C_NAVY, C_WHITE, C_GREY, C_YELLOW, C_ORANGE, C_RED, C_GREEN, C_CYAN, C_BLUE, C_PINK, C_PANEL, C_EDGE, C_BROWN, C_SILVER, C_BLACK };
+#define ON(bg, fg) (uint8_t)((bg) << 4 | (fg))
+#define BAR ON(C_NAVY, C_WHITE)
 
-void hud_print(uint8_t x, uint8_t y, const char *str, uint8_t fg, uint8_t bg);
-void hud_center(uint8_t y, const char *str, uint8_t fg);
-void hud_clear(void);
-void hud_clear_row(uint8_t y);
+void text(uint8_t x, uint8_t y, const char *s, uint8_t colour);
+void text_center(uint8_t y, const char *s, uint8_t colour);
+void text_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t glyph, uint8_t colour);
+void text_box(uint8_t x, uint8_t y, uint8_t w, uint8_t h);
+void text_clear(void);
+char *put_num(char *p, uint16_t v, uint8_t width, char lead); /* and a NUL after it */
+char *put_time(char *p, uint16_t frames);                     /* 1:23.45 */
 
-void hud_race(void);       /* lap, time, place, DRS */
-void hud_countdown(uint16_t t);
-void hud_title(void);
-void hud_results(void);
+void hud_start(void); /* draws all of it */
+void hud_race(void);  /* each frame, a part of it */
+/* A line under the HUD for some frames. The string is kept, not copied. */
+void hud_message(const char *s, uint8_t colour, uint8_t frames);
 
 #endif

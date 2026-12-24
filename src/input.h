@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define GAMEPAD_COUNT 4
+#define GAMEPAD_COUNT 1 /* read, of the four there may be */
 
 /* Gamepad bits, per https://picocomputer.github.io/ria.html#gamepads */
 #define GP_DPAD_UP 0x01

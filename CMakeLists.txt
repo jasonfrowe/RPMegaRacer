@@ -1,67 +1,53 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.28)
 
 include(${CMAKE_CURRENT_LIST_DIR}/tools/rp6502.cmake)
 
 project(RPMegaRacer C CXX ASM)
 
-# Option: the OPL2 on the RIA (default), or the FPGA sound card.
-option(USE_NATIVE_OPL2 "Use the RIA native OPL2 support" ON)
-
-# tools/make_track.py works out each track's walls, grass and racing line
-# (walls.bin, grass.bin, path.bin in tracks/trackNN). They're committed, so a
-# build needs only the standard library. With NumPy and Pillow in the
-# project's .venv (pip install -r requirements.txt), the build makes them
-# again whenever a track or the tool changes.
-set(TRACK_TOOLS OFF)
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.venv/bin/python)
-    set(TRACK_PYTHON ${CMAKE_CURRENT_SOURCE_DIR}/.venv/bin/python)
-    execute_process(COMMAND ${TRACK_PYTHON} -c "import numpy, PIL"
-        RESULT_VARIABLE track_tools_missing OUTPUT_QUIET ERROR_QUIET)
-    if(NOT track_tools_missing)
-        set(TRACK_TOOLS ON)
-    endif()
-endif()
-
 add_executable(RPMegaRacer)
-rp6502_map(RPMegaRacer src/xram.h "XRAM_[A-Z_]*")
+rp6502_align(RPMegaRacer "XRAM_(?!KEYBOARD|GAMEPAD|PCM|MINIMAP).*")
 
-rp6502_asset(RPMegaRacer XRAM(XRAM_CAR_IMG) images/RedRacer.bin)
 rp6502_asset(RPMegaRacer help src/help.txt)
-rp6502_asset(RPMegaRacer DEMO.BIN music/DEMO.BIN)
-rp6502_asset(RPMegaRacer title_tiles.bin images/title_tiles.bin)
-rp6502_asset(RPMegaRacer title_map.bin images/title_map.bin)
 
-# Each track: the map and tiles as drawn, plus its walls, grass and racing line.
-foreach(n 01 02 03)
-    set(src ${CMAKE_CURRENT_SOURCE_DIR}/tracks/track${n})
-    set(out ${src})
-    if(TRACK_TOOLS)
-        add_custom_command(
-            OUTPUT ${out}/walls.bin ${out}/grass.bin ${out}/path.bin
-            COMMAND ${TRACK_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/make_track.py ${src} ${out}
-            DEPENDS tools/make_track.py tools/trackdata.py
-                ${src}/map.bin ${src}/tiles.bin ${src}/collision.bin
-                ${src}/properties.bin ${src}/waypoints.json
-            VERBATIM
-        )
-    endif()
-    rp6502_asset(RPMegaRacer track${n}_map.bin ${src}/map.bin)
-    rp6502_asset(RPMegaRacer track${n}_tiles.bin ${src}/tiles.bin)
-    rp6502_asset(RPMegaRacer track${n}_walls.bin ${out}/walls.bin)
-    rp6502_asset(RPMegaRacer track${n}_grass.bin ${out}/grass.bin)
-    rp6502_asset(RPMegaRacer track${n}_path.bin ${out}/path.bin)
+# The pictures, from tools/gen_sprites.py, and the tracks, from tools/make_tracks.py. They're committed: a build
+# needs only the standard library.
+rp6502_asset(RPMegaRacer XRAM(XRAM_CAR_IMG) images/cars.bin)
+rp6502_asset(RPMegaRacer XRAM(XRAM_SPRITES) images/sprites.bin)
+rp6502_asset(RPMegaRacer title.bin images/title.bin)
+foreach(n RANGE 1 6)
+    rp6502_asset(RPMegaRacer track${n}.bin tracks/built/track${n}.bin)
 endforeach()
 
+# Music for the OPL2, from tools/gen_music.py.
+foreach(song Title Garage Race1 Race2 Race3 Race4 Race5 Race6 Podium Over)
+    rp6502_asset(RPMegaRacer ${song}.vgm music/${song}.vgm)
+endforeach()
+
+# Sound effects, from tools/gen_sfx.py: streams for the PSG, and samples in the order of src/gen/sfx_ids.h.
+rp6502_asset(RPMegaRacer XRAM(XRAM_SFX_DATA) music/sfx.bin)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(pcm)
+foreach(name crash chopper cheer)
+    list(APPEND pcm ${CMAKE_CURRENT_SOURCE_DIR}/music/pcm/${name}.wav)
+endforeach()
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/mkpcm.py ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin ${pcm}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/mkpcm.py ${pcm}
+    VERBATIM
+)
+rp6502_asset(RPMegaRacer pcm.bin ${CMAKE_CURRENT_BINARY_DIR}/pcm.bin)
+
 rp6502_executable(RPMegaRacer DATA default RESET default)
+# db: without one, the web player keeps no high scores.
 rp6502_web(RPMegaRacer CONFIG [[
     title: 'RP Mega Racer',
+    db: 'RPMegaRacer',
 ]])
 
 target_include_directories(RPMegaRacer PRIVATE src)
-target_compile_options(RPMegaRacer PRIVATE -Os -Wall)
-if(USE_NATIVE_OPL2)
-    target_compile_definitions(RPMegaRacer PRIVATE USE_NATIVE_OPL2)
-endif()
+target_compile_options(RPMegaRacer PRIVATE -Oz -fno-unroll-loops -Wall -Wextra)
+target_link_options(RPMegaRacer PRIVATE -Oz -Wl,-mllvm,-inline-threshold=0)
 
 target_sources(RPMegaRacer PRIVATE
     src/main.c
@@ -74,9 +60,18 @@ target_sources(RPMegaRacer PRIVATE
     src/race.c
     src/ai.c
     src/opl.c
-    src/instruments.c
-    src/sound.c
+    src/music.c
+    src/vgm.c
+    src/sfx.c
+    src/engine.c
+    src/items.c
+    src/career.c
+    src/screens.c
+    src/log.c
 )
+
+# What runs for every car, every frame, is worth its size.
+set_source_files_properties(src/car.c PROPERTIES COMPILE_OPTIONS "-Os")
 
 # Gamepad mapper: writes JOYSTICK.DAT for the game to read.
 add_executable(gamepad_mapper)

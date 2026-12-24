@@ -1,45 +1,24 @@
-# How to Create a New Race Track
+# How to make a track
 
-## Prerequisites
-- **Aseprite**, for the tiles and the map.
-- **Python 3** with Pillow and NumPy (`.venv/bin/pip install -r requirements.txt`).
+A track is an entry in `TRACKS` in `tools/track_specs.py`: a shape and a theme. `tools/make_tracks.py` draws it, and works
+out its walls, slow ground and racing line. It needs the project's `.venv` (`requirements.txt`).
 
-## What a Track Folder Holds
+1. **Write the entry.** `line` is a list of points, in pixels, that the middle of the road goes through in race order, on a
+   canvas of 512 x 384. The first is on the start line, on a straight. `width` is the road's. The top of `track_specs.py` explains the rest:
+   boost pads, oil, a tornado, footbridges, a gate with its shortcut.
+   - Leave 20 px or more between two stretches of road, or their walls run together.
+   - The gate's rect starts at a multiple of 16 across and 2 down, is 32 x 8, and has to close the lane from side to side.
+2. **Pick a theme**, or add one to `THEMES`: its colours, its scenery (`tools/scenery.py`), its `grip` (120 is full; ice is 44).
+3. **Draw it**, with pictures: `.venv/bin/python tools/make_tracks.py --png DIR 4` for track 4. The second picture is the racing line, red
+   where it's slow, with the room on either side in blue. The tool says how many tiles it merged: curves cost the most.
+4. **A new number** also needs `NUM_TRACKS` in `src/track.h`, its name in `track_names` in `src/screens.c`, a song in `songs` in
+   `src/main.c`, and the `foreach` in `CMakeLists.txt`. The save holds a lap record a track: raise `VERSION` in `src/career.c`.
+5. **Race it**: `tools/simrace.sh 4` and `tools/simrace.sh 4 drs`. No rescues or crashes, and 3 dropped frames at most.
+   Then `python3 tests/run.py`.
 
-`tracks/trackNN/`:
+## The first three
 
-| File | Made by | Use |
-| :--- | :--- | :--- |
-| `map.bin` | Aseprite + `tools/export_map.lua` | 64x48 tile map |
-| `tiles.bin` | `tools/convert_sprite.py` | the 8x8 tiles, 4 bits per pixel |
-| `collision.bin`, `properties.bin` | `tools/process_track.py` | which pixels are wall, which tiles are grass |
-| `waypoints.json` | you | a rough loop in race order, starting on the finish line |
-
-`tools/make_track.py` makes the rest of what the game loads, in the same folder. The build runs it when a track changes, if the project's `.venv` has NumPy and Pillow; commit what it writes, since the GitHub web build doesn't run it:
-
-- `walls.bin`: the walls on a 2x2 pixel grid. The cars collide with this.
-- `grass.bin`: one bit per tile, for grass drag.
-- `path.bin`: the AI racing line, about 8 px between points, starting at the finish line, with the heading, the room either side and a target speed at each point.
-
-## Steps
-
-1. **Map**: draw the 64x48 map in Aseprite and export it with `export_map.lua` to `tracks/trackNN/map.bin`.
-2. **Tiles** (only if you changed them):
-   ```bash
-   ./tools/convert_sprite.py --mode tile -o tracks/trackNN/tiles.bin Sprites/Track_A_tiles.png
-   ```
-3. **Walls and terrain**:
-   ```bash
-   ./tools/process_track.py tracks/trackNN/tiles.bin tracks/trackNN
-   ```
-   Road is colours 1 and 2, grass 3 and 8, everything else is wall. The finish line tiles are listed in `process_track.py` and in `tools/trackdata.py`.
-4. **Waypoints**: write `tracks/trackNN/waypoints.json`, a list of `[x, y]` pixels (0-511, 0-383) going round the track in race order. The first point must be on the finish line, and the line between points must not cross a wall. A dozen or so points are enough: they only guide the racing line, which is worked out from the walls.
-5. **Check the racing line**:
-   ```bash
-   .venv/bin/python tools/make_track.py tracks/trackNN /tmp/trackNN --png /tmp/trackNN.png
-   ```
-   The picture shows the line coloured by speed (red slow, green fast), with the room either side in blue.
-6. **Add it to the build**: add `NN` to the `foreach` in `CMakeLists.txt` and raise `NUM_TRACKS` in `src/track.h`.
-7. **Race it**: `tools/simrace.sh NN` should finish with few wall contacts and no rescues.
-
-The grid is laid out behind the first racing line point, facing along the line.
+MEGA OVAL, DUST DEVIL and DOCKSIDE take their road from the maps drawn in Aseprite, in `tracks/track01` to `track03`: `layout` names
+the folder. Only the shape is used (`map.bin`, `collision.bin`, `properties.bin`, `waypoints.json`); the look is the theme's. To change
+one, edit the map, export it with `tools/export_map.lua`, run `tools/process_track.py`, then `make_tracks.py`. The `walls.bin`,
+`grass.bin` and `path.bin` in those folders are the old game's, and nothing reads them now.

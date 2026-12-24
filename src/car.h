@@ -18,6 +18,8 @@
 /* Share of sideways slide removed per frame, out of 256: lower drifts more. */
 #define GRIP_ROAD 72
 #define GRIP_GRASS 20
+#define GRIP_SLIP 3
+#define MAX_GRIP 120
 
 /* Engine, 1/16 of 1/256 px per frame per frame. Top speed on the road is
  * about ACCEL / 128 px per frame: 2 px per frame for ACCEL_BASE. */
@@ -59,10 +61,16 @@ typedef struct
     bool gas;
     bool brake;       /* brakes, then reverses */
     uint16_t accel;   /* engine power, ACCEL_BASE is normal */
+    uint8_t extra;    /* more of it, for now: a boost, or a low gear */
+    uint8_t grip;     /* GRIP_ROAD is normal; MAX_GRIP at most */
+    uint8_t slip;     /* frames left on oil: no grip, no steering */
+    int8_t spin;      /* angle units a frame the slip turns the car */
 
     /* Set by car_update(): non-zero for a few frames after a hit. */
     uint8_t wall_hit;
     uint8_t car_hit;
+    int16_t impact;   /* the speed into a wall hit this frame, or 0 */
+    int16_t slide;    /* sideways speed */
 } Car;
 
 #define PX(v) ((int16_t)((v) >> 8))

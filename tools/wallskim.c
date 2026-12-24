@@ -4,34 +4,30 @@
  * how much speed the cars keep. Use it to tune the wall settings in car.h.
  *
  *   cc -O1 -Isrc -o build/wallskim tools/wallskim.c src/car.c src/trig.c
- *   build/wallskim tracks/track01 [lean angle units, default 4] [frames, default 90]
+ *   build/wallskim tracks/built/track1.bin [lean angle units, default 4] [frames, default 90]
  *
  * A start speed of 450 is near top speed; "dropped below 250" counts runs
  * that lost about half of it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "car.h"
+#pragma pack(push, 1) /* as the 6502 has it */
 #include "track.h"
+#pragma pack(pop)
+#include "car.h"
 #include "trig.h"
 
-uint8_t walls[WALL_ROWS][WALL_COLS];
-uint8_t grass[48][8];
-uint8_t path_n;
-int16_t path_x[PATH_MAX], path_y[PATH_MAX];
-uint8_t path_heading[PATH_MAX], path_room_l[PATH_MAX], path_room_r[PATH_MAX], path_speed[PATH_MAX];
+track_ram_t trk;
 const uint8_t bit_mask[8] = {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01};
 
-static void load(const char *dir)
+/* A track's file ends with its track_ram_t, then the minimap (tools/make_tracks.py). */
+static void load(const char *path)
 {
-    char p[256];
-    FILE *f;
-    sprintf(p, "%s/walls.bin", dir); f = fopen(p, "rb"); fread(walls, 1, sizeof walls, f); fclose(f);
-    sprintf(p, "%s/grass.bin", dir); f = fopen(p, "rb"); fread(grass, 1, sizeof grass, f); fclose(f);
-    sprintf(p, "%s/path.bin", dir); f = fopen(p, "rb");
-    uint16_t n; fread(&n, 2, 1, f); path_n = n;
-    fread(path_x, 2, n, f); fread(path_y, 2, n, f); fread(path_heading, 1, n, f);
-    fread(path_room_l, 1, n, f); fread(path_room_r, 1, n, f); fread(path_speed, 1, n, f);
+    FILE *f = fopen(path, "rb");
+    if (!f || fseek(f, -(long)(768 + sizeof(trk)), SEEK_END) || fread(&trk, sizeof(trk), 1, f) != 1) {
+        perror(path);
+        exit(1);
+    }
     fclose(f);
 }
 
@@ -39,6 +35,8 @@ int main(int argc, char **argv)
 {
     int angle = argc > 2 ? atoi(argv[2]) : 4;
     int frames = argc > 3 ? atoi(argv[3]) : 90;
+    if (argc < 2)
+        return 1;
     load(argv[1]);
     int runs = 0, stops = 0, hits = 0;
     long kept = 0;
@@ -54,6 +52,7 @@ int main(int argc, char **argv)
             Car c;
             car_place(&c, x, y, (uint8_t)(h - side * angle)); /* nose toward that wall */
             c.accel = ACCEL_BASE;
+            c.grip = trk.grip;
             uint8_t a = (uint8_t)(c.heading >> 8);
             c.vx = -(450 * SIN(a)) / 127;
             c.vy = -(450 * COS(a)) / 127;
@@ -94,6 +93,6 @@ int main(int argc, char **argv)
         }
     }
     printf("%-10s angle %d: runs %d, touched wall %d, dropped below 250: %d, mean end speed %ld, worst %d (point %d %s)\n",
-           argv[1] + strlen(argv[1]) - 7, angle, runs, hits, stops, kept / runs, worst, worst_i / 2, worst_i & 1 ? "right" : "left");
+           trk.name, angle, runs, hits, stops, kept / runs, worst, worst_i / 2, worst_i & 1 ? "right" : "left");
     return 0;
 }

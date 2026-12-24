@@ -7,7 +7,7 @@ Sprites
 .venv
 .ai.c.swp
 /releases
-/tools/rp6502-emu
-/tools/rp6502-emu.*
+/tools/rp6502-*
+/tools/msbasic-*
 /compile_commands.json
 /.cache

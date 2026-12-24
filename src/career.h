@@ -1,0 +1,55 @@
+#ifndef CAREER_H
+#define CAREER_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "track.h"
+
+/* A player's run through the tracks, from the title to the last credit. */
+enum { UP_ENGINE, UP_GEARBOX, UP_TYRES, UP_TURBO, UP_COUNT };
+#define UP_MAX 4
+#define CREDITS 3
+
+typedef struct
+{
+    uint16_t score;   /* in tens */
+    uint8_t wrenches;
+    uint8_t up[UP_COUNT];
+    uint8_t credits;
+    uint8_t round;    /* times through all the tracks */
+    uint8_t races;    /* won */
+} career_t;
+extern career_t career;
+
+void career_start(void);
+void career_points(uint8_t tens);
+uint8_t career_level(void);           /* how good the rivals are */
+uint8_t upgrade_cost(uint8_t which);  /* wrenches; 0 when it's at the top */
+bool upgrade_buy(uint8_t which);
+
+/* What's kept: SAVE:megaracer.dat */
+#define SCORES 6
+#define NAME_LEN 3
+typedef struct
+{
+    char name[NAME_LEN + 1];
+    uint16_t score;
+    uint8_t races;
+} score_t;
+typedef struct
+{
+    uint16_t magic;
+    uint8_t version;
+    uint8_t reached;             /* the furthest track, 1 up: where a career may start */
+    score_t scores[SCORES];
+    uint16_t best_lap[NUM_TRACKS]; /* frames; 0 for none */
+    uint8_t sum;
+} save_t;
+extern save_t saved;
+void save_load(void);
+bool save_store(void);
+/* Where a score comes in the table, or SCORES. */
+uint8_t score_place(uint16_t score);
+void score_insert(uint8_t place, const char *name);
+
+#endif

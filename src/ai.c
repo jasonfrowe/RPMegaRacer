@@ -1,4 +1,7 @@
+#include "career.h"
+#include "items.h"
 #include "race.h"
+#include "rng.h"
 #include "track.h"
 #include "trig.h"
 
@@ -12,17 +15,26 @@ static const int8_t pace[NUM_CARS] = {0, -10, 0, 8};
 #define PASS_GAP 14     /* px beside a car to pass it */
 #define LOOK_AHEAD 6    /* racing line points ahead that a car looks for traffic */
 
+/* Each time round the tracks, up to the third, the rivals tune their cars as the player does. Set by the user's own lap records with
+ * a full car: the second round's rivals lap a little slower than those, the third's about as fast. */
+#define ROUND_POWER 18
+#define ROUND_TURN 4 /* 1/32 more speed in the corners */
+#define ROUND_GRIP 5
+static uint8_t rival_round(void) { return career.round > 2 ? 2 : career.round; }
+
 void ai_init(Racer *r, uint8_t n)
 {
     r->lane_home = lane_home[n];
     r->lane = r->lane_goal = r->lane_home;
-    r->skill = skill[n];
+    r->skill = skill[n] + career_level() * 4 + rival_round() * ROUND_POWER;
+    if (n != PLAYER)
+        r->car.grip += rival_round() * ROUND_GRIP;
     r->pace = pace[n];
     r->car.accel = r->skill;
 }
 
 /* px a car is right of the racing line at point i. */
-static int8_t lateral(const Car *c, uint8_t i)
+int8_t race_lateral(const Car *c, uint8_t i)
 {
     uint8_t h = path_heading[i];
     int16_t dx = PX(c->x) - path_x[i];
@@ -56,17 +68,17 @@ static bool lane_ok(int16_t lane, uint8_t i)
 static int16_t traffic(Racer *r)
 {
     int16_t me = race_progress(r);
-    int8_t my_l = lateral(&r->car, r->wp);
+    int8_t my_l = race_lateral(&r->car, r->wp);
     int16_t hold = 0x7FFF;
     int16_t goal = r->lane_home;
     for (uint8_t j = 0; j < NUM_CARS; j++) {
         Racer *o = &racers[j];
-        if (o == r)
+        if (o == r || o->out)
             continue;
         int16_t gap = race_progress(o) - me;
         if (gap < 0 || gap > LOOK_AHEAD)
             continue; /* a car level or behind gives way to us */
-        int8_t ol = lateral(&o->car, o->wp);
+        int8_t ol = race_lateral(&o->car, o->wp);
         int16_t d = (int16_t)my_l - ol;
         if (d >= PASS_GAP || d <= -PASS_GAP)
             continue;
@@ -98,7 +110,46 @@ static int16_t traffic(Racer *r)
     return hold;
 }
 
-void ai_drive(Racer *r)
+/* Through the gate, if it will be open when we're there. Returns whether the car is to leave the line, and then
+ * for where. */
+#define CUT_AHEAD 7     /* points before the gate's to slow for the turn */
+#define CUT_TURN 2      /* and to turn in */
+#define CUT_FRAMES 55   /* from there to the gate */
+#define CUT_WAIT 30     /* and to the turn */
+#define CUT_SPEED 260
+__attribute__((noinline)) static bool shortcut(Racer *r, int16_t *x, int16_t *y)
+{
+    if (!trk.gate_w)
+        return false;
+    if (r->wp + CUT_AHEAD < trk.gate_from || r->wp >= trk.gate_to || r->finished) {
+        r->cut = CUT_NO;
+        return false;
+    }
+    if (r->cut == CUT_NO)
+        r->cut = (gate_open ? gate_timer > CUT_FRAMES : gate_timer < CUT_WAIT) && rng_u8() < 200 ? CUT_IN : CUT_STAY;
+    if (r->cut == CUT_STAY)
+        return false;
+    int16_t gx = (int16_t)trk.gate_x + 16, gy = (int16_t)trk.gate_y + 4;
+    if (r->cut == CUT_IN) {
+        int16_t dx = PX(r->car.x) - gx, dy = PX(r->car.y) - gy;
+        if (dx < 14 && dx > -14 && dy < 14 && dy > -14)
+            r->cut = CUT_OUT;
+        else if (r->wp + CUT_TURN < trk.gate_from)
+            return false;
+        else if (!gate_open)
+            r->cut = CUT_STAY; /* missed it */
+        *x = gx;
+        *y = gy;
+    }
+    if (r->cut == CUT_OUT) {
+        *x = path_x[trk.gate_to];
+        *y = path_y[trk.gate_to];
+    }
+    return r->cut != CUT_STAY;
+}
+
+/* Every second frame: the counts go by two. */
+__attribute__((noinline)) void ai_drive(Racer *r)
 {
     Car *c = &r->car;
     int16_t px = PX(c->x);
@@ -106,10 +157,8 @@ void ai_drive(Racer *r)
     int16_t sp = c->speed;
 
     int16_t hold = traffic(r);
-    if (r->lane < r->lane_goal)
-        r->lane++;
-    else if (r->lane > r->lane_goal)
-        r->lane--;
+    int8_t step = r->lane_goal - r->lane;
+    r->lane += step > 2 ? 2 : step < -2 ? -2 : step;
 
     /* Aim at a point on our lane further ahead the faster we go, but close
      * in for a tight corner, or we'd cut across its inside wall. */
@@ -122,6 +171,7 @@ void ai_drive(Racer *r)
     uint8_t h = path_heading[t];
     int16_t tx = path_x[t] + ((lane * COS(h)) >> 7);
     int16_t ty = path_y[t] - ((lane * SIN(h)) >> 7);
+    bool off = shortcut(r, &tx, &ty);
     uint8_t want = heading_to(tx - px, ty - py);
     int8_t err = (int8_t)(want - (uint8_t)(c->heading >> 8));
 
@@ -137,8 +187,11 @@ void ai_drive(Racer *r)
             hint = path_speed[i];
     int16_t target = (int16_t)hint * 4;
     target += (int16_t)((target >> 4) * r->pace) >> 4;
+    target += (target >> 5) * (int8_t)(rival_round() * ROUND_TURN);
     if (r->finished)
         target -= target >> 2; /* cool down lap */
+    if ((off || r->cut == CUT_IN) && target > CUT_SPEED)
+        target = CUT_SPEED;
     if (target > hold)
         target = hold;
 
@@ -150,13 +203,13 @@ void ai_drive(Racer *r)
     /* Unstick: if we're trying to go and not moving, back out while
      * turning toward the line, then try again. */
     if (r->reverse) {
-        r->reverse--;
+        r->reverse = r->reverse > 2 ? r->reverse - 2 : 0;
         c->gas = false;
         c->brake = true;
         if (r->reverse == 0)
             r->stuck = 0;
     } else if (c->gas && sp < 48 && sp > -48) {
-        if (++r->stuck > 45) {
+        if ((r->stuck += 2) > 45) {
             r->reverse = 40;
             r->stuck = 0;
             stat_reverses[r - racers]++;

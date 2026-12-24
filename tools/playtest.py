@@ -26,22 +26,21 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build" / "llvm-mos" / "release"
+BUILD = ROOT / "build" / "llvm-mos" / "release" / "RPMegaRacer"
 ROM = BUILD / "RPMegaRacer.rp6502"
 ELF = BUILD / "RPMegaRacer.elf"
 NM = Path.home() / ".rp6502" / "llvm-mos" / "bin" / "llvm-nm"
-EMU = ROOT / "tools" / "rp6502-emu"
+EMU = BUILD / "rp6502-emu"
 
 # STATE_FINISHED is 3.
 BUILTIN = {
     "race": (
-        "run 30\npoke {autopilot} 1\n{pick_track}"
-        "press space\nrun 2\nrelease space\n"
+        "run 30\n{pick_track}poke {autopilot} 1\n"
         + "".join(f"run 600\nshot \"{{out}}/race_{i:02}.png\"\n" for i in range(1, 9))
         + "wait {game_state} 3 9000\nrun 2\ndump {lag_frames} 1\n"
     ),
     "drive": (
-        "run 30\n{pick_track}press space\nrun 2\nrelease space\nrun 240\n"
+        "run 30\n{pick_track}run 240\n"
         "press space\nrun 240\nshot \"{out}/drive_1.png\"\n"
         "press left\nrun 40\nrelease left\nrun 200\nshot \"{out}/drive_2.png\"\n"
         "release space\npress x\nrun 60\nrelease x\npress space right\nrun 50\nrelease right\nrun 200\n"
@@ -79,7 +78,7 @@ def main():
             return args.out
         if name == "pick_track":
             # track_load() runs on the title screen through a debug hook.
-            return f"poke {{debug_track}} {args.track}\nrun 2\n" if args.track != 1 else ""
+            return f"poke {{debug_track}} {args.track}\nwait {{game_state}} 1 900\n"
         if name not in syms:
             sys.exit(f"unknown symbol {name}")
         return hex(syms[name] + (int(plus) if plus else 0))
@@ -88,8 +87,9 @@ def main():
     pattern = r"\{(\w+)(?:\+(\d+))?\}"
     text = re.sub(pattern, sub, re.sub(pattern, lambda m: sub(m) if m.group(1) == "pick_track" else m.group(0), text))
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
-        f.write(text)
-    cmd = [str(EMU), str(ROM), "--seed", args.seed, "--mute", "--script", f.name]
+        f.write(f"seed {args.seed}\n" + text)
+    # Never the .sav beside the ROM: that one is the player's.
+    cmd = [str(EMU), str(ROM), "--save-file", f.name + ".sav", "--script", f.name]
     if args.phi2:
         cmd += ["--phi2", args.phi2]
     r = subprocess.run(cmd)

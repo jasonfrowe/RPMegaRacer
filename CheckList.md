@@ -2,61 +2,61 @@
 *   [x] **Input Remapping:**
     *  [x] Map `GP_BTN_B` (and a keyboard key like 'R') to `ACTION_RESCUE`.
     *  [x] Map `GP_BTN_START` to a new `ACTION_PAUSE`.
-*   [ ] **Game State Machine:** Implement a `current_state` variable in `main.c`:
+*   [x] **Game State Machine:** Implement a `current_state` variable in `main.c`:
     *  [x] `STATE_TITLE`: Waiting for Start.
     *  [x] `STATE_COUNTDOWN`: The 3-2-1 sequence.
     *  [x] `STATE_RACING`: Active physics and AI.
-    *   [ ] **Pause State:** If `ACTION_PAUSE` is hit, stop all physics updates but keep OPL2 music running (perhaps at lower volume).
+    *   [x] **Pause State:** If `ACTION_PAUSE` is hit, stop all physics updates but keep OPL2 music running (perhaps at lower volume).
     *  [x] `STATE_FINISHED`: Player crosses Lap 5.
     *   `STATE_GAMEOVER`: Showing results/leaderboard.
-*   [ ] **Race Manager:**
+*   [x] **Race Manager:**
     *  [x] Track `player_lap_count` and `ai_lap_counts[3]`.
     *  [x] Trigger `STATE_FINISHED` when any car hits Lap 5.
 
 ### **Phase 2: HUD & UI Expansion**
-*   [ ] **The Race Timer:**
+*   [x] **The Race Timer:**
     *  [x] Create a `uint32_t race_frames` counter that starts at `STATE_RACING`.
     *  [x] Display as `MM:SS:CC` (Minutes:Seconds:Centiseconds) in the HUD.
-    *  [ ] Make clock display cleaner / smoother
-*   [ ] **Title Screen:**
-    *  [ ] Use Mode 1 (Text) or a static Tile map on Plane 1 to show a "MEGA RACER" logo.
+    *  [x] Make clock display cleaner / smoother
+*   [x] **Title Screen:**
+    *  [x] Use Mode 1 (Text) or a static Tile map on Plane 1 to show a "MEGA RACER" logo.
     *  [x] Add "Press Start to Race."
-*   [ ] **Ranking Logic:**
+*   [x] **Ranking Logic:**
     *  [x] Every second, calculate who is 1st through 4th based on (Laps * WaypointID).
-    *  [ ] Display "POS: 1/4" in the HUD.
+    *  [x] Display "POS: 1/4" in the HUD.
 
 ### **Phase 3: Gameplay "Juice" & Mechanics**
 *   [x] **AI Rubber Banding:** 
     *  [x] If Player is 1st: Decrease `AI_THRUST_SHIFT` (AI gets faster/aggressive).
     *  [x] If Player is 4th: Increase `AI_THRUST_SHIFT` (AI slows down to let player catch up).
-*   [ ] **High Impact Explosions:**
+*   [x] **High Impact Explosions:**
     *   If `abs(velocity)` is near max and `terrain == TERRAIN_WALL`:
     *   Trigger `play_psg_explosion()`.
     *   Swap car sprite to an "explosion" frame (or flicker it).
     *   Force a `rescue_player()` after a 1-second delay.
-*   [ ] **Rescue Helicopter:**
+*   [x] **Rescue Helicopter:**
     *   When `rescue_player` is triggered, don't just teleport.
     *   Spawn a Helicopter sprite at the car's current position, "lift" it, and move it to the waypoint before disappearing.
-*   [ ] **Pickups & Hazards (Sprites):**
-    *   [ ] **Wrenches:** Collect to spend in the shop (Phase 6).
-    *   [ ] **Oil Spills:** If car touches, force `p->angle += 32` (random spin) and kill traction for 30 frames.
+*   [x] **Pickups & Hazards (Sprites):**
+    *   [x] **Wrenches:** Collect to spend in the shop (Phase 6).
+    *   [x] **Oil Spills:** If car touches, force `p->angle += 32` (random spin) and kill traction for 30 frames.
 
 ### **Phase 4: Content & Environment**
-*   [ ] **Scenery Layer (Plane 1):**
+*   [x] **Scenery Layer (Plane 1):**
     *   Initialize a second Tile Plane.
     *   Use it for "Overhanging" graphics: Bridges, tree tops, or stadium lights that the car drives *under*.
-*   [ ] **Closing Gates:**
+*   [x] **Closing Gates:**
     *   Use an Affine Sprite (large scale) or an animated tile.
     *   Open/Close based on the `race_frames` timer.
-*   [ ] **Additional Maps:**
+*   [x] **Additional Maps:**
     *   Create `track2.bin`, `track3.bin`.
     *   Implement a loader that clears XRAM and loads new assets between races.
 
 ### **Phase 5: Meta & Persistence**
-*   [ ] **High Score System:**
+*   [x] **High Score System:**
     *   Create a `scores.dat` file.
     *   Store the fastest total race time and the fastest single lap time.
-*   [ ] **The "Super Sprint" Shop:**
+*   [x] **The "Super Sprint" Shop:**
     *   A screen between tracks.
     *   Spend collected wrenches on: `Higher Top Speed`, `Faster Acceleration`, `Super Traction`.
 

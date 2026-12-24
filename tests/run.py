@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Runs the tests in the emulator, six at a time: about a minute in all.
+
+  tests/run.py              everything
+  tests/run.py gate oil     some; --list names them
+  tests/run.py --out DIR    keeps the screenshots there
+
+A test is a function that writes an emulator script with a Game's help, and is checked by the emulator as it goes. The
+six races are all driven by the AI, and checked for lap counts, crashes and dropped frames."""
+
+import argparse
+import re
+import resource
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "build/llvm-mos/release/RPMegaRacer"
+ROM, EMU = BUILD / "RPMegaRacer.rp6502", BUILD / "rp6502-emu"
+
+# Offsets in Racer (src/race.h, and Car in src/car.h) and career_t
+CAR = dict(x=0, y=4, vx=8, vy=10, heading=12, speed=14, slip=23, spin=24, wp=31, lap=32, progress=33, place=35, finished=36)
+CAREER = dict(score=0, wrenches=2, up=3, credits=7, round=8, races=9)
+TITLE, COUNTDOWN, RACING, FINISHED, SHOP, OVER, SCORES = range(7)
+
+
+CPU = 45  # seconds: a race takes 15. Not by the clock, which a busy computer stretches
+
+
+def emu(*args):
+    """Runs the emulator; one that hangs is stopped by its limit of CPU time"""
+    return subprocess.run([EMU, ROM, *map(str, args)], capture_output=True, text=True, timeout=240,
+                          preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_CPU, (CPU, CPU)))
+
+
+def le(v, n):
+    return " ".join(str(v >> 8 * i & 255) for i in range(n))
+
+
+class Game:
+    def __init__(self, out):
+        self.s, self.out = ["seed 3"], out
+
+    def __call__(self, *lines):
+        self.s += lines
+        return self
+
+    def tap(self, key="space", then=6):
+        return self(f"press {key}", "run 2", f"release {key}", f"run {then}")
+
+    def state(self, n, frames=600):
+        return self(f"wait game_state {n} {frames}")
+
+    def race(self, track=1):
+        """From the title to the first frame of a race, with the rivals out of the way"""
+        return self("run 40", f"poke debug_track {track}").state(COUNTDOWN).state(RACING)("run 2")
+
+    def poke(self, field, v, n=1, car=0):
+        return self(f"poke racers+{CAR[field]}+{car}*sizeof(racers)//4 {le(v, n)}")
+
+    def place(self, x, y, vx=0, vy=0, heading=0):
+        return self.poke("x", x << 8, 4).poke("y", y << 8, 4).poke("vx", vx, 2).poke("vy", vy, 2).poke("heading", heading << 8, 2)
+
+    def shot(self, name):
+        return self(f'shot "{self.out}/{name}.png"')
+
+    def finish(self, place):
+        """The player crosses the line for the last time in that place"""
+        self(f"poke finish_order {place - 1}")
+        return self.poke("lap", 6).state(FINISHED, 60)("run 100")
+
+
+def wrench(g):
+    """A wrench is worth picking up, and a canister fills the DRS"""
+    g.race()("poke pickups+4 0 0").place(300, 60)
+    g("poke pickups " + le(300, 2) + " " + le(60, 2) + " 0 0", "run 8", f"peek career+{CAREER['wrenches']} 1", "peek career 10 0")
+
+
+def oil(g):
+    """A slick takes the grip away (run_script() reads the dump)"""
+    g.race().place(300, 60, vx=0xFE00, heading=64)
+    g("poke oil_x " + le(290, 2), "poke oil_y " + le(60, 2), "run 5", "dump racers+23 2").shot("oil")
+
+
+def crash(g):
+    """Straight into the top wall: a blast, the helicopter, and back on the road"""
+    g.race().place(300, 50, vy=0x10000 - 620)
+    g("wait stat_crashes 1 30", "run 14").shot("crash")("run 40").shot("heli")
+    g("wait stat_rescues 1 120", "peek stat_crashes 1").shot("back")
+
+
+def rescue(g):
+    g.race().tap("r")("wait stat_rescues 1 120", "peek stat_crashes 0")
+
+
+def gate(g):
+    """CALDERA's shortcut: shut it's a wall; open, it leads to a later part of the lap"""
+    g.race(6).place(112, 180, heading=128).poke("wp", 40).poke("lap", 1)
+    g("wait gate_open 0 1200", "press space", "run 40", "release space").shot("gate_shut")
+    g("wait gate_open 1 1200", "poke career 0 0").place(112, 178, vy=400, heading=128)
+    g("press space", "wait career 25 120", "release space").shot("gate_through")
+
+
+def win(g):
+    """Win, buy an engine, race on the next track; the save remembers it"""
+    g.race().shot("race").finish(1).shot("results")
+    g(*[f"dump racers+{CAR['place']}+{i}*sizeof(racers)//4 1" for i in range(4)])  # run_script() checks they differ
+    g("peek racers+35 1").tap().state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 9").tap("s").tap("w").shot("shop")
+    g.tap()(f"peek career+{CAREER['up']} 1", f"peek career+{CAREER['wrenches']} 7", "peek current_track 2")
+    g.shot("bought").tap("w").tap("space", 0).state(COUNTDOWN)("peek saved+3 2")
+
+
+def lose(g):
+    """Three races lost: the end, initials, the table, and a title that works"""
+    g.race()
+    for k in range(3):
+        g.finish(3).tap()
+        if k < 2:
+            g.state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 0", "run 2", "poke cursor 4").tap("space", 0).state(RACING, 900)("run 2")
+    g.state(OVER)("run 5", "peek current_track 1").shot("over")
+
+
+def table(g):
+    g.race()("poke career 255 20", f"poke career+{CAREER['credits']} 1").finish(2).tap().state(OVER)("run 30")
+    g.tap("w").tap("space").tap("space").tap("space", 0).state(SCORES)("run 5", "peek saved+4 66 65 65").shot("scores")
+    g("run 30").tap("space", 0).state(TITLE)("run 30").tap("space", 0).state(COUNTDOWN)
+
+
+def paused(g):
+    """START pauses and resumes; the menu resumes, or quits to the title"""
+    g.race()("run 30").tap("enter")("peek paused 1").shot("paused").tap("enter")("peek paused 0", "run 5")
+    g.tap("enter").tap("space")("peek paused 0", "peek game_state 2", "run 5")
+    g.tap("enter").tap("s")("peek pause_quit 1").tap("w")("peek pause_quit 0").tap("s").shot("quit").tap("space").state(TITLE)
+
+
+def title(g):
+    """The title's race goes on, then the scores, then another"""
+    g("run 300").shot("title").state(SCORES, 1500)("run 5").shot("records").state(TITLE, 800)("run 300").shot("title2")
+
+
+def laps(g):
+    """Backing over the line and across again is no lap"""
+    g.race()("poke career 0 0").poke("lap", 2).poke("wp", 0)("run 2")
+    g.poke("lap", 1)("run 10", "peek racers+36 0")
+
+
+def grid(track):
+    """GO! and the numbers keep off the cars: a picture of each grid"""
+    def test(g):
+        g("run 40", f"poke debug_track {track}").state(COUNTDOWN)("run 30").shot(f"grid{track}")
+    test.__doc__, test.__name__ = grid.__doc__, f"grid{track}"
+    return test
+
+
+def looks(track):
+    def test(g):
+        g.race(track)(f"poke autopilot 1", "run 420").shot(f"track{track}")
+    test.__doc__ = "A picture of the track, raced"
+    test.__name__ = f"look{track}"
+    return test
+
+
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, win, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+
+
+def run_script(name, out):
+    g = Game(out)
+    TESTS[name](g)
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "s.txt"
+        f.write_text("\n".join(g.s) + "\n")
+        r = emu("--save-file", Path(tmp) / "t.sav", "--script", f)
+        if r.returncode:
+            m = re.search(r"(?:line |:)(\d+)", r.stderr + r.stdout)
+            at = f"  at: {g.s[int(m[1]) - 1]}" if m and int(m[1]) <= len(g.s) else ""
+            return (r.stdout[-300:] + r.stderr[-300:]).strip() + at
+        dumped = [int(x, 16) for x in re.findall(r"^([0-9A-Fa-f]{2})\b", r.stdout, re.M)]
+        if name == "win" and sorted(dumped) != [1, 2, 3, 4]:
+            return f"places {dumped}"
+        if name == "oil" and dumped[:1] == [0]:
+            return "no slip on oil: " + r.stdout
+
+
+def run_race(track, drs):
+    with tempfile.TemporaryDirectory() as tmp:
+        r = emu("--headless", "--phi2", 0, "--save-file", Path(tmp) / "t.sav", "--", "race", track, *["drs"] * drs)
+    if r.returncode < 0:
+        return f"hung: stopped after {CPU} s of CPU"
+    fin = re.findall(r"FINISH car(\d) place(\d) (\S+)s walls(\d+) bumps\d+ reverses(\d+) rescues(\d+) crashes(\d+)", r.stdout)
+    lag = re.search(r"LAG (\d+)", r.stdout)
+    if "0" not in [f[0] for f in fin] or not lag:
+        return "the race didn't end: " + r.stdout[-300:]
+    if int(lag[1]) > 3:
+        return f"{lag[1]} dropped frames"
+    if track == 6 and drs and "CUT" not in r.stdout:
+        return "nobody took the shortcut"
+    if any(int(f[5]) + int(f[6]) for f in fin):
+        return f"rescues or crashes: {fin}"
+
+
+def rounds():
+    """Rivals lap faster each time round the tracks"""
+    def best(rnd):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = emu("--headless", "--phi2", 0, "--save-file", Path(tmp) / "t.sav", "--", "race", 1, "drs", "full", rnd).stdout
+        return min(float(t) for t in re.findall(r"LAP car[1-3] lap\d+ +([\d.]+)s", out))
+    with ThreadPoolExecutor(3) as pool:
+        laps = list(pool.map(best, range(3)))
+    if not laps[0] > laps[1] > laps[2]:
+        return f"best laps {laps}"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("names", nargs="*")
+    ap.add_argument("--out")
+    ap.add_argument("--list", action="store_true")
+    a = ap.parse_args()
+    jobs = {**{f"race{n}": lambda n=n: run_race(n, n % 2 == 0) for n in (6, 4, 2, 5, 3, 1)}}
+    jobs["rounds"] = rounds
+    out = Path(a.out or tempfile.mkdtemp())
+    out.mkdir(parents=True, exist_ok=True)
+    jobs.update({n: lambda n=n: run_script(n, out) for n in TESTS})
+    if a.list:
+        return print(*jobs, sep="\n")
+    names, t0, bad = a.names or list(jobs), time.time(), 0
+
+    def go(n):
+        try:
+            return jobs[n]()
+        except subprocess.TimeoutExpired:
+            return "timed out"
+    with ThreadPoolExecutor(6) as pool:
+        for n, err in zip(names, pool.map(go, names)):
+            print(f"{'FAIL' if err else 'ok  '} {n}{': ' + err if err else ''}")
+            bad += bool(err)
+    print(f"{len(names) - bad} of {len(names)} passed in {time.time() - t0:.0f} s; pictures in {out}")
+    sys.exit(bool(bad))
+
+
+if __name__ == "__main__":
+    main()
