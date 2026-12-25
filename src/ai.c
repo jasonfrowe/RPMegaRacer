@@ -15,7 +15,7 @@ static const int8_t pace[NUM_CARS] = {0, -10, 0, 8};
 #define PASS_GAP 14     /* px beside a car to pass it */
 #define LOOK_AHEAD 6    /* racing line points ahead that a car looks for traffic */
 
-/* Each time round the tracks, up to the third, the rivals tune their cars as the player does. Set by the user's own lap records with
+/* Every six wins, up to twelve, the rivals tune their cars as the player does. Set by the user's own lap records with
  * a full car: the second round's rivals lap a little slower than those, the third's about as fast. */
 #define ROUND_POWER 18
 #define ROUND_TURN 4 /* 1/32 more speed in the corners */

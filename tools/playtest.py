@@ -32,12 +32,12 @@ ELF = BUILD / "RPMegaRacer.elf"
 NM = Path.home() / ".rp6502" / "llvm-mos" / "bin" / "llvm-nm"
 EMU = BUILD / "rp6502-emu"
 
-# STATE_FINISHED is 3.
+# STATE_FINISHED is 4.
 BUILTIN = {
     "race": (
         "run 30\n{pick_track}poke {autopilot} 1\n"
         + "".join(f"run 600\nshot \"{{out}}/race_{i:02}.png\"\n" for i in range(1, 9))
-        + "wait {game_state} 3 9000\nrun 2\ndump {lag_frames} 1\n"
+        + "wait {game_state} 4 9000\nrun 2\ndump {lag_frames} 1\n"
     ),
     "drive": (
         "run 30\n{pick_track}run 240\n"

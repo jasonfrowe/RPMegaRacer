@@ -27,7 +27,7 @@ uint16_t rng_x = 0xACE1;
 
 /* Test mode, for the headless emulator:
  *   rp6502-emu RPMegaRacer.rp6502 --headless --phi2 0 -- race <track> [drs] [full] [easy|expert] [round]
- * full: the player's car has every upgrade. round: 1 is the second time through the tracks.
+ * full: the player's car has every upgrade. round: 1 is after six wins.
  * The AI drives every car through one race, the console gets each lap and
  * finish, and the program exits when the player's car is home. */
 static bool test_mode;
@@ -236,6 +236,13 @@ static void pause_frame(void)
     }
 }
 
+static void show_results(void)
+{
+    results_start();
+    game_state = STATE_FINISHED;
+    state_timer = 90;
+}
+
 static void race_frame(void)
 {
     if (is_action_just_pressed(ACTION_PAUSE)) {
@@ -256,13 +263,29 @@ static void race_frame(void)
 
     if (racers[PLAYER].finished) {
         engine_stop();
-        bool won = racers[PLAYER].place == 1;
         sfx_play(SFX_CHEER, SFX_PRI_TOP);
-        results_start();
-        music_play(won ? "ROM:Podium.vgm" : "ROM:Over.vgm");
-        game_state = STATE_FINISHED;
-        state_timer = 90;
+        music_play(racers[PLAYER].place == 1 ? "ROM:Podium.vgm" : "ROM:Over.vgm");
+        game_state = STATE_FLAG;
+        state_timer = 0;
+        if (test_mode)
+            show_results();
     }
+}
+
+/* The race goes on, and the AI drives the player's car, for as long as they like to watch. A press goes on to the results: a new
+ * one, not the one they came home with. */
+static void flag_frame(void)
+{
+    static const char *const place[NUM_CARS] = {"YOU WIN!", "SECOND PLACE", "THIRD PLACE", "FOURTH PLACE"};
+    race_step();
+    hud_race();
+    uint8_t t = (uint8_t)state_timer;
+    if (t == 0)
+        hud_message(place[racers[PLAYER].place - 1], racers[PLAYER].place == 1 ? C_GREEN : C_YELLOW, 255);
+    else if (t == 128)
+        hud_message("PRESS START", C_WHITE, 255);
+    if (state_timer++ >= 30 && (is_action_just_pressed(ACTION_PAUSE) || is_action_just_pressed(ACTION_FIRE)))
+        show_results();
 }
 
 static void finished_frame(void)
@@ -284,16 +307,17 @@ static void finished_frame(void)
         return;
     if (racers[PLAYER].place == 1) {
         career.races++;
+        /* By wins, not by times past CALDERA: a career may start there. */
+        career.round = career.races / ROUND_WINS;
         if (current_track == NUM_TRACKS) {
             current_track = 1;
-            career.round++;
             career_points(250);
         } else {
             current_track++;
         }
-        if (career.round == 0 && current_track > saved.reached)
-            saved.reached = current_track;
-    } else if (--career.credits == 0) {
+    } else if (career.credits) {
+        career.credits--;
+    } else {
         save_store(); /* any lap record */
         over_start();
         game_state = STATE_OVER;
@@ -366,6 +390,9 @@ int main(int argc, char **argv)
         case STATE_RACING:
             race_frame();
             break;
+        case STATE_FLAG:
+            flag_frame();
+            break;
         case STATE_FINISHED:
             finished_frame();
             break;
@@ -386,11 +413,12 @@ int main(int argc, char **argv)
         }
 
         gfx_prepare();
-        if (game_state <= STATE_RACING && !paused) {
+        if (game_state <= STATE_FLAG && !paused) {
             items_draw();
             if (game_state != STATE_TITLE) {
                 map_draw();
-                countdown_draw();
+                if (game_state != STATE_FLAG)
+                    countdown_draw();
             }
         }
     }

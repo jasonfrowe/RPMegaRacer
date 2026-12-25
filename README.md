@@ -19,15 +19,15 @@ frames: 120
 
 ## Features
 
-- **Six Tracks**: a park, a desert, a harbour, ice, a neon city with a crossing, and a volcano, each with its own look and its own music. Win to open the next. After the last they come round again, with rivals who have tuned their cars too, and more oil.
+- **Six Tracks**: a park, a desert, a harbour, ice, a neon city with a crossing, and a volcano, each with its own look and its own music. All are open from the start. Win to go on to the next; after the last they come round again. Every six wins the rivals tune their cars, and there's more oil.
 - **Pickups**: wrenches to spend, coins for points, canisters that fill your DRS.
 - **The Garage**: between races, spend wrenches on the engine, gearbox, tyres and turbo, or cash them in for points.
 - **Three Levels**: EASY, NORMAL and EXPERT, chosen on the title. Easy pays half the points for a finish, expert double.
-- **Hazards**: oil slicks, a wandering tornado, and gates that open and shut across a shortcut. Rivals take it too, when they can.
+- **Hazards**: oil slicks that always leave a way past, a wandering tornado, and gates that open and shut across a shortcut. Rivals take it too, when they can.
 - **Boost Pads**: any car that crosses one gets the push, rivals too.
 - **Crashes**: go into a wall head on at full speed and the car blows up. A helicopter carries you back to the road.
 - **DRS (Drag Reduction System)**: extra power for passing. It charges slowly anywhere behind the leader, and quickly when you're close behind the car ahead.
-- **Three Credits**: losing a race costs one. High scores and lap records are saved.
+- **Two Hearts in Reserve**: losing a race costs one, and with none left, the race is your last. High scores and lap records are saved.
 - **Arcade Handling**: the car grips and drifts, slides along walls instead of sticking to them, and nudges rivals instead of pinballing.
 - **Racing Line AI**: three rivals who take their own lanes, pass on whichever side is open, and race you closely without cheating much: rubber banding is about 10% of engine power at most.
 - **Three Sound Devices at Once**: ten tunes on the OPL2, engines, tyres and effects on the PSG, and sampled crashes, helicopter and crowd through PCM.

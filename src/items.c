@@ -17,6 +17,10 @@ enum { WRENCH, COIN, CAN };
 #define PICKUPS 4
 #define OILS 3
 #define BOOMS 2
+/* So that oil never shuts the road: px from a slick's middle to the further side of the road, and from one slick to the next,
+ * across or down. A car's middle slides within 10 px of it. */
+#define OIL_LANE 25
+#define OIL_APART 128
 
 typedef struct
 {
@@ -59,8 +63,8 @@ NOINLINE static void spot(uint8_t i, int16_t lane, int16_t *x, int16_t *y)
     *y = path_y[i] - ((lane * SIN(h)) >> 7);
 }
 
-/* Somewhere on the road, not too near the walls. */
-NOINLINE static void anywhere(int16_t *x, int16_t *y, bool off_line)
+/* Somewhere on the road, not too near the walls. off_line is for oil: false if there's no lane left past it. */
+NOINLINE static bool anywhere(int16_t *x, int16_t *y, bool off_line)
 {
     uint8_t i = (uint8_t)(((uint16_t)rng_u8() * path_n) >> 8);
     /* Not on the grid. */
@@ -76,6 +80,7 @@ NOINLINE static void anywhere(int16_t *x, int16_t *y, bool off_line)
         lane = (int16_t)(((uint16_t)rng_u8() * (uint8_t)(l + r)) >> 8) - l;
     }
     spot(i, lane, x, y);
+    return !off_line || lane + l >= OIL_LANE || r - lane >= OIL_LANE;
 }
 
 /* Whether plane 1's tiles would hide part of a thing lying there: it's drawn under them. tools/make_tracks.py leaves few such
@@ -101,11 +106,12 @@ static void new_pickup(pickup_t *p)
     anywhere(&p->x, &p->y, false);
 }
 
-/* Whether oil there would touch a boost pad, or another slick. */
+/* Whether oil there would touch a boost pad, or be too near another slick. */
 static bool oil_clash(uint8_t n)
 {
     int16_t x, y;
     for (uint8_t k = 0; k < TRACK_PADS + n; k++) {
+        uint8_t far = k >= TRACK_PADS ? OIL_APART : 32;
         if (k >= TRACK_PADS) {
             x = oil_x[k - TRACK_PADS];
             y = oil_y[k - TRACK_PADS];
@@ -116,7 +122,7 @@ static bool oil_clash(uint8_t n)
         }
         x -= oil_x[n];
         y -= oil_y[n];
-        if (x < 32 && x > -32 && y < 32 && y > -32)
+        if (x < far && x > -far && y < far && y > -far)
             return true;
     }
     return false;
@@ -178,10 +184,9 @@ void items_setup(void)
     if (oils > OILS)
         oils = OILS;
     for (uint8_t i = 0; i < oils; i++) {
-        uint8_t tries = 20;
-        do
-            anywhere(&oil_x[i], &oil_y[i], true);
-        while ((oil_clash(i) || covered(oil_x[i], oil_y[i], 12)) && --tries);
+        uint8_t tries = 100;
+        while ((!anywhere(&oil_x[i], &oil_y[i], true) || oil_clash(i) || covered(oil_x[i], oil_y[i], 12)) && --tries)
+            ;
         if (!tries)
             oils = i; /* no room: go without */
     }

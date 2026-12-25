@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* Colours of the text (gfx.c). 0 is see-through. */
-enum { C_NONE, C_NAVY, C_WHITE, C_GREY, C_YELLOW, C_ORANGE, C_RED, C_GREEN, C_CYAN, C_BLUE, C_PINK, C_PANEL, C_EDGE, C_BROWN, C_SILVER, C_BLACK };
+enum { C_NONE, C_NAVY, C_WHITE, C_GREY, C_YELLOW, C_ORANGE, C_RED, C_GREEN, C_CYAN, C_BLUE, C_PINK, C_PANEL, C_EDGE, C_FADED, C_SILVER, C_BLACK };
 #define ON(bg, fg) (uint8_t)((bg) << 4 | (fg))
 #define BAR ON(C_NAVY, C_WHITE)
 
@@ -20,6 +20,7 @@ char *put_time(char *p, uint16_t frames);                     /* 1:23.45 */
 
 void hud_start(void); /* draws all of it */
 void hud_race(void);  /* each frame, a part of it */
+void hud_hearts(uint8_t x, uint8_t y); /* the tries in reserve */
 /* A line under the HUD for some frames. The string is kept, not copied. */
 void hud_message(const char *s, uint8_t colour, uint8_t frames);
 

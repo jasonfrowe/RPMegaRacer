@@ -102,7 +102,7 @@ void hud_start(void)
 void hud_message(const char *s, uint8_t colour, uint8_t frames)
 {
     /* The race behind the title or the results mustn't bring its messages up over them. */
-    if (game_state != STATE_COUNTDOWN && game_state != STATE_RACING)
+    if (game_state < STATE_COUNTDOWN || game_state > STATE_FLAG)
         return;
     text_fill(0, 2, TXT_COLS, 1, ' ', C_NONE);
     uint8_t w = (uint8_t)strlen(s), x = (uint8_t)((TXT_COLS - w) / 2);
@@ -110,6 +110,12 @@ void hud_message(const char *s, uint8_t colour, uint8_t frames)
     text(x, 2, s, ON(C_NAVY, colour));
     message_left = frames;
     gfx_view(VIEW_MESSAGE);
+}
+
+void hud_hearts(uint8_t x, uint8_t y)
+{
+    for (uint8_t i = 0; i < CREDITS; i++)
+        text_fill(x + i, y, 1, 1, 0x03, ON(C_NAVY, i < career.credits ? C_RED : C_FADED));
 }
 
 void hud_race(void)
@@ -123,7 +129,7 @@ void hud_race(void)
     /* A part a frame, to spread the work: the clock every other one. */
     turn++;
     if (turn & 1) {
-        put_time(buf, race_clock);
+        put_time(buf, p->finished ? p->time : race_clock);
         text(11, 0, buf, BAR);
         return;
     }
@@ -174,8 +180,7 @@ void hud_race(void)
         put_num(buf + 1, career.wrenches, 2, '0');
         text(28, 0, buf, BAR);
         text_score(33, 0, career.score, ON(C_NAVY, C_YELLOW));
-        for (uint8_t i = 0; i < 3; i++)
-            text_fill(26 + i, 1, 1, 1, 0x03, ON(C_NAVY, i < career.credits ? C_RED : C_EDGE));
+        hud_hearts(28, 1);
         break;
     }
 }

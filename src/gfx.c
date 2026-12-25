@@ -9,7 +9,7 @@
 #define RGB(r, g, b) (uint16_t)((r) | (g) << 6 | (b) << 11 | 0x20)
 static const uint16_t txt_palette[16] = {
     0, RGB(2, 2, 6), RGB(31, 31, 31), RGB(18, 19, 22), RGB(31, 27, 8), RGB(31, 17, 4), RGB(30, 6, 6), RGB(10, 28, 10),
-    RGB(10, 28, 31), RGB(8, 14, 31), RGB(31, 12, 24), RGB(5, 7, 14), RGB(9, 13, 24), RGB(12, 8, 4), RGB(24, 25, 28), RGB(1, 1, 3),
+    RGB(10, 28, 31), RGB(8, 14, 31), RGB(31, 12, 24), RGB(5, 7, 14), RGB(9, 13, 24), RGB(14, 6, 9), RGB(24, 25, 28), RGB(1, 1, 3),
 };
 
 /* What gfx_commit() writes: the start of mode4_asprite_t. */

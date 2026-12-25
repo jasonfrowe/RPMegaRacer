@@ -67,6 +67,7 @@ typedef enum
     STATE_TITLE,
     STATE_COUNTDOWN,
     STATE_RACING,
+    STATE_FLAG,     /* home, and the race goes on until a button is pressed */
     STATE_FINISHED,
     STATE_SHOP,
     STATE_OVER,

@@ -425,7 +425,7 @@ static void take_shortcut(Racer *r)
         r->idle = 0;
         if (race_log)
             log_num("CUT car", r - racers), log_str("\n");
-        if (r == &racers[PLAYER]) {
+        if (r == &racers[PLAYER] && !r->finished) {
             career_points(25);
             hud_message("SHORTCUT! +250", C_GREEN, 60);
             sfx_play(SFX_COIN, SFX_PRI_EVENT);
@@ -464,7 +464,7 @@ static void watch_way(void)
 {
     const Racer *p = &racers[PLAYER];
     int8_t d = (int8_t)((uint8_t)(p->car.heading >> 8) - path_heading[p->wp]);
-    if (p->out || p->car.slip || p->car.speed < 90 || (d < 88 && d > -88)) {
+    if (p->finished || p->out || p->car.slip || p->car.speed < 90 || (d < 88 && d > -88)) {
         wrong_way = 0;
     } else if (++wrong_way == 40) {
         hud_message("WRONG WAY!", C_RED, 40);

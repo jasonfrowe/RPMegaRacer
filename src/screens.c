@@ -45,19 +45,14 @@ static void title_row(uint8_t row, const char *s)
 
 static void title_pick(void)
 {
-    if (saved.reached < 2) {
-        text_fill(7, 20, 26, 1, ' ', ON(C_NAVY, C_GREY));
-        text_center(20, "WIN TO OPEN THE NEXT TRACK", ON(C_NAVY, C_GREY));
-    } else {
-        title_row(PICK_TRACK, track_names[title_track - 1]);
-    }
+    title_row(PICK_TRACK, track_names[title_track - 1]);
     title_row(PICK_LEVEL, level_names[saved.level + 1]);
 }
 
 void title_start(void)
 {
     frames = 0;
-    cursor = saved.reached < 2 ? PICK_LEVEL : PICK_TRACK;
+    cursor = PICK_TRACK;
     text_clear();
     text_fill(6, 17, 28, 6, ' ', ON(C_NAVY, C_WHITE));
     title_pick();
@@ -71,7 +66,7 @@ bool title_frame(void)
     rng_u8(); /* so that when START is pressed makes a difference */
     frames++;
     text_center(18, (frames & 32) ? "PRESS START" : "           ", ON(C_NAVY, C_WHITE));
-    bool l = left(), r = right(), move = (up() || down()) && saved.reached > 1;
+    bool l = left(), r = right(), move = up() || down();
     if (move)
         cursor ^= 1;
     else if (l || r) {
@@ -79,9 +74,9 @@ bool title_frame(void)
             int8_t v = saved.level + (r ? 1 : -1); /* kept in the save when the race starts */
             saved.level = v > LEVEL_EXPERT ? LEVEL_EASY : v < LEVEL_EASY ? LEVEL_EXPERT : v;
         } else if (r) {
-            title_track = title_track >= saved.reached ? 1 : title_track + 1;
+            title_track = title_track >= NUM_TRACKS ? 1 : title_track + 1;
         } else {
-            title_track = title_track <= 1 ? saved.reached : title_track - 1;
+            title_track = title_track <= 1 ? NUM_TRACKS : title_track - 1;
         }
     }
     if (move || l || r) {
@@ -227,9 +222,7 @@ void shop_start(void)
     else
         memcpy(buf, "NONE YET", 9);
     text(14, 24, buf, ON(C_NAVY, C_WHITE));
-    text(25, 24, "CREDITS", ON(C_NAVY, C_GREY));
-    put_num(buf, career.credits, 1, ' ');
-    text(33, 24, buf, ON(C_NAVY, C_RED));
+    hud_hearts(33, 24);
     shop_draw();
     top_at(TOP_ICON, 230, 36, IMG_WRENCH);
     gfx_view(VIEW_TEXT);

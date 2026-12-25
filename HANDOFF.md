@@ -5,9 +5,15 @@
 - **The GitHub release `V2.0` is out**, published by the user 2026-12-24, with the ROM and the manual. What comes next is a new version.
 - README.md lists what's in the game, CLAUDE.md says how it's put together. The manual is `docs/manual/`, 16 pages; the film in README.md is
   `docs/mega_racer.gif`.
-- `tests/run.py`: 34, all passing in the emulator. All six tracks race with 3 dropped frames at most.
-- Room: 1.9 KB of RAM above the variables, of which the stack uses about 80 bytes.
+- `tests/run.py`: 37, all passing in the emulator. All six tracks race with 3 dropped frames at most.
+- Room: 1.6 KB of RAM above the variables, of which the stack uses about 80 bytes.
 - The user has played it a good deal, to 10 wins in a career, and called it ready for release.
+
+- **Since 2.0, not released**: rules from the Atari 7800 version, which the user has played a lot. Oil never shuts the road; the race goes on after
+  the flag until a press; all tracks are open; two hearts in reserve; and a round is six wins, not a time past CALDERA, where a career may start.
+  Still to bring over: the garage's new balance (half the turbo, engine 5% a step, tyres that turn, a stronger gearbox), fewer DRS canisters, a
+  fourth slick, rivals that keep up with the garage, and records that are whole races won, with a way to clear them. Setting the rivals needs
+  the user's race times here, on NORMAL with nothing from the garage. That code is in `~/Software/Atari7800/Mega_Racer_7800`.
 
 ## The user has decided
 - Rivals on FROSTBITE finish at about 80 s in the first round (`ai_turn` 0.90). 84-88 was too slow, 72-75 too fast.

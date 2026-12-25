@@ -5,10 +5,11 @@
 #include <stdint.h>
 #include "track.h"
 
-/* A player's run through the tracks, from the title to the last credit. */
+/* A player's run through the tracks, from the title to the last try. */
 enum { UP_ENGINE, UP_GEARBOX, UP_TYRES, UP_TURBO, UP_COUNT };
 #define UP_MAX 4
-#define CREDITS 3
+#define CREDITS 2 /* tries in reserve, after this one */
+#define ROUND_WINS 6
 
 typedef struct
 {
@@ -16,7 +17,7 @@ typedef struct
     uint8_t wrenches;
     uint8_t up[UP_COUNT];
     uint8_t credits;
-    uint8_t round;    /* times through all the tracks */
+    uint8_t round;    /* one for every ROUND_WINS won */
     uint8_t races;    /* won */
 } career_t;
 extern career_t career;
@@ -47,7 +48,7 @@ typedef struct
 {
     uint16_t magic;
     uint8_t version;
-    uint8_t reached : 4;         /* the furthest track, 1 up: where a career may start */
+    uint8_t reached : 4;         /* 1 to 6: the furthest track, for version 2.0. All are open now */
     int8_t level : 4;            /* a LEVEL_; 0 in saves from before there were any */
     score_t scores[SCORES];
     uint16_t best_lap[NUM_TRACKS]; /* frames; 0 for none */

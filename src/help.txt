@@ -1,6 +1,6 @@
 RP MEGA RACER
 Top-down arcade racing for the Picocomputer 6502.
-Win to open the next track; losing costs a credit.
+Win to go on to the next track; losing costs a heart.
 
                  Keyboard          Gamepad
 Steer            Left / Right, A D d-pad / left stick

@@ -18,7 +18,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools")]
 import gen_sprites as gs  # noqa: E402
-from run import CAREER, COUNTDOWN, FINISHED, RACING, SCORES, SHOP, Game, emu, no_pickups  # noqa: E402
+from run import CAREER, COUNTDOWN, FINISHED, FLAG, RACING, SCORES, SHOP, Game, emu, no_pickups  # noqa: E402
 
 MAN = ROOT / "docs/manual"
 IMG = MAN / "img"
@@ -30,7 +30,7 @@ def career():
     """A whole race, well driven, then the garage; and the title and the table with what was won"""
     g = Game(IMG)
     g("run 60", "poke saved+3 6", f"poke career+{CAREER['up']} 4 4 4 4", "poke autopilot_drs 1", "poke debug_track 1").state(COUNTDOWN)
-    g("run 100").shot("grid").state(RACING)("poke autopilot 1", "run 330").shot("race").state(FINISHED, 5000)("run 400").shot("results")
+    g("run 100").shot("grid").state(RACING)("poke autopilot 1", "run 330").shot("race").state(FLAG, 5000)("run 40").tap().state(FINISHED, 5)("run 400").shot("results")
     g("poke career 30 2").tap().state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 9 3 1 2 0").tap("s").tap("w").shot("garage")
     return g
 

@@ -9,6 +9,7 @@ A test is a function that writes an emulator script with a Game's help, and is c
 six races are all driven by the AI, and checked for lap counts, crashes and dropped frames."""
 
 import argparse
+import math
 import re
 import resource
 import subprocess
@@ -25,7 +26,7 @@ ROM, EMU = BUILD / "RPMegaRacer.rp6502", BUILD / "rp6502-emu"
 # Offsets in Racer (src/race.h, and Car in src/car.h) and career_t
 CAR = dict(x=0, y=4, vx=8, vy=10, heading=12, speed=14, slip=23, spin=24, wp=31, lap=32, progress=33, place=35, finished=36)
 CAREER = dict(score=0, wrenches=2, up=3, credits=7, round=8, races=9)
-TITLE, COUNTDOWN, RACING, FINISHED, SHOP, OVER, SCORES = range(7)
+TITLE, COUNTDOWN, RACING, FLAG, FINISHED, SHOP, OVER, SCORES = range(8)
 
 
 CPU = 45  # seconds: a race takes 15. Not by the clock, which a busy computer stretches
@@ -71,7 +72,7 @@ class Game:
     def finish(self, place):
         """The player crosses the line for the last time in that place"""
         self(f"poke finish_order {place - 1}")
-        return self.poke("lap", 6).state(FINISHED, 60)("run 100")
+        return self.poke("lap", 6).state(FLAG, 60)("run 40").tap().state(FINISHED, 5)("run 100")
 
 
 def wrench(g):
@@ -124,7 +125,30 @@ def win(g):
     g(*[f"dump racers+{CAR['place']}+{i}*sizeof(racers)//4 1" for i in range(4)])  # run_script() checks they differ
     g("peek racers+35 1").tap().state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 9").tap("s").tap("w").shot("shop")
     g.tap()(f"peek career+{CAREER['up']} 1", f"peek career+{CAREER['wrenches']} 7", "peek current_track 2")
-    g.shot("bought").tap("w").tap("space", 0).state(COUNTDOWN)("peek saved+3 2")
+    g.shot("bought").tap("w").tap("space", 0).state(COUNTDOWN)
+
+
+def flag(g):
+    """The race stays up after the flag, even with the gas held, until a new press; and nothing scores meanwhile"""
+    g.race()("press space", "run 20", "poke finish_order 0").poke("lap", 6).state(FLAG, 60)("run 5", "poke career 0 0").shot("flag")
+    g("run 1000", f"peek game_state {FLAG}", "peek career 0 0").shot("flag_later")
+    g("release space", "run 5", f"peek game_state {FLAG}").tap().state(FINISHED, 5)
+
+
+def tracks(g):
+    """Every track is open from the start, both ways round"""
+    g("run 40", "peek title_track 1").tap("a")("peek title_track 6").shot("open")
+    for n in 1, 2, 3, 4, 5, 6, 1:
+        g.tap("d")(f"peek title_track {n}")
+
+
+def caldera(g):
+    """A career that starts at CALDERA has its second round after six wins, not one"""
+    g.race(6)
+    for n in range(1, 8):
+        g.finish(1).tap().state(SHOP)("run 12", f"peek career+{CAREER['races']} {n}", f"peek career+{CAREER['round']} {n // 6}", f"peek current_track {(n - 1) % 6 + 1}")
+        if n < 7:
+            g("poke cursor 5").tap("space", 0).state(RACING, 900)("run 2")
 
 
 def cash(g):
@@ -135,17 +159,17 @@ def cash(g):
 
 
 def lose(g):
-    """Three races lost: the end, initials, the table, and a title that works"""
+    """Three races lost, with two hearts in reserve, then one, then none: the end"""
     g.race()
     for k in range(3):
-        g.finish(3).tap()
+        g(f"peek career+{CAREER['credits']} {2 - k}", "run 10").shot(f"hearts{2 - k}").finish(3).tap()
         if k < 2:
             g.state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 0", "run 2", "poke cursor 5").tap("space", 0).state(RACING, 900)("run 2")
     g.state(OVER)("run 5", "peek current_track 1").shot("over")
 
 
 def table(g):
-    g.race()("poke career 255 20", f"poke career+{CAREER['credits']} 1").finish(2).tap().state(OVER)("run 30")
+    g.race()("poke career 255 20", f"poke career+{CAREER['credits']} 0").finish(2).tap().state(OVER)("run 30")
     g.tap("w").tap("space").tap("space").tap("space", 0).state(SCORES)("run 5", "peek saved+4 66 65 65").shot("scores")
     g("run 30").tap("space", 0).state(TITLE)("run 30").tap("space", 0).state(COUNTDOWN)
 
@@ -184,7 +208,7 @@ def looks(track):
     return test
 
 
-TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, cash, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
 
 
 def run_script(name, out):
@@ -224,9 +248,24 @@ def run_race(track, drs):
 
 def lying():
     """What lies on the road is drawn under plane 1's tiles, so it's never put where one of them is: pickups and oil, over
-    many races on each track, and the gates"""
+    many races on each track, and the gates. And oil never shuts the road: three slicks, apart, with a lane past each"""
+    def lane(info, x, y):
+        """The widest way past a slick, in px for a car's middle, at the worst point of the line near it"""
+        n, worst = info[2000], 99
+        for i in range(n):
+            px, py = (int.from_bytes(info[k + 2 * i:k + 2 * i + 2], "little") for k in (0, 500))
+            if math.dist((px, py), (x, y)) > 75:
+                continue
+            h, left, right = info[1000 + i] * math.pi / 128, info[1250 + i], info[1500 + i]
+            run = best = 0
+            for q in range(-left, right + 1):
+                run = 0 if abs(px + q * math.cos(h) - x) < 10 and abs(py - q * math.sin(h) - y) < 10 else run + 1
+                best = max(best, run)
+            worst = min(worst, best)
+        return worst
+
     def track(n):
-        g = Game("")("run 40")
+        g = Game("")("run 40", f"poke career+{CAREER['round']} 2")
         for k in range(12):
             g(f"poke rng_x {(k * 37 + n) % 255 + 1} {k * 91 % 256}", f"poke debug_track {n}", "wait game_state 1 900", "poke state_timer 65 0")
             # Until each pickup has come up (dumped below only if it has)
@@ -244,11 +283,20 @@ def lying():
         plane1 = data[544 + 3072:544 + 6144]
         info = data[:-768][-8570:][6528 + 2009:]
         things = [("gate", int.from_bytes(info[:2], "little") + 16, int.from_bytes(info[2:4], "little") + 4, 16, 4)] if info[4] else []
+        line = data[:-768][-8570:][6528:]
         seen = 0
         for k in range(12):
             d = b[37 * k:37 * k + 37]
             at = lambda i: int.from_bytes(d[i:i + 2], "little")
             things += [("oil", at(2 * i), at(6 + 2 * i), 12, 8) for i in range(d[12])]
+            slicks = [(at(2 * i), at(6 + 2 * i)) for i in range(d[12])]
+            if len(slicks) != 3:
+                return f"track {n}: {len(slicks)} slicks"
+            for i, a in enumerate(slicks):
+                if lane(line, *a) < 9:
+                    return f"track {n}: {lane(line, *a)} px left past the oil at {a}"
+                if any(max(abs(a[0] - b[0]), abs(a[1] - b[1])) < 128 for b in slicks[:i]):
+                    return f"track {n}: oil too close together: {slicks}"
             up = [i for i in range(13, 37, 6) if d[i + 5] == 0]
             things += [("pickup", at(i), at(i + 2), 8, 8) for i in up]
             seen += len(up)
@@ -279,7 +327,7 @@ def level(out):
     """The level is chosen on the title, and there again the next time the game is started, with the track reached. (Both are in
     one byte of the save: the track, and 16 times the level.)"""
     first, second = Game(out), Game(out)
-    first("run 40", "peek saved+3 1").tap("d")("peek saved+3 17").shot("expert").tap("a").tap("a")("peek saved+3 241").shot("easy")
+    first("run 40", "peek saved+3 1").tap("s").tap("d")("peek saved+3 17").shot("expert").tap("a").tap("a")("peek saved+3 241").shot("easy")
     first.tap("space", 0).state(COUNTDOWN)("run 5")
     second("run 40", "peek saved+3 241")
     with tempfile.TemporaryDirectory() as tmp:
