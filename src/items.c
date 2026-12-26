@@ -15,7 +15,7 @@
 
 enum { WRENCH, COIN, CAN };
 #define PICKUPS 4
-#define OILS 3
+#define OILS 4
 #define BOOMS 2
 /* So that oil never shuts the road: px from a slick's middle to the further side of the road, and from one slick to the next,
  * across or down. A car's middle slides within 10 px of it. */
@@ -102,7 +102,7 @@ NOINLINE static bool covered(int16_t x, int16_t y, uint8_t hw)
 static void new_pickup(pickup_t *p)
 {
     uint8_t r = rng_u8();
-    p->kind = r < 130 ? WRENCH : r < 210 ? COIN : CAN;
+    p->kind = r < 130 ? WRENCH : r < 236 ? COIN : CAN; /* few cans: DRS wins races */
     anywhere(&p->x, &p->y, false);
 }
 

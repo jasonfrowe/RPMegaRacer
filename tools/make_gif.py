@@ -22,7 +22,7 @@ from run import CAR, CAREER, COUNTDOWN, FINISHED, SHOP, Game, emu  # noqa: E402
 OUT = ROOT / "docs/mega_racer.gif"
 EVERY = 3        # of the game's 60 frames a second
 ALIKE = 30       # how far apart two colours must be, of 255
-CUT = 45         # Racer.cut: 2 is on the way in to a shortcut
+CUT = 46         # Racer.cut: 2 is on the way in to a shortcut
 
 
 class Film(Game):

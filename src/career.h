@@ -30,7 +30,6 @@ void career_points(uint16_t tens);
 bool upgrades_full(void);
 uint8_t cash_count(void); /* how many go next */
 bool cash_in(void);
-uint8_t career_level(void);           /* how good the rivals are */
 uint8_t upgrade_cost(uint8_t which);  /* wrenches; 0 when it's at the top */
 bool upgrade_buy(uint8_t which);
 
@@ -51,12 +50,14 @@ typedef struct
     uint8_t reached : 4;         /* 1 to 6: the furthest track, for version 2.0. All are open now */
     int8_t level : 4;            /* a LEVEL_; 0 in saves from before there were any */
     score_t scores[SCORES];
-    uint16_t best_lap[NUM_TRACKS]; /* frames; 0 for none */
+    uint16_t best_race[NUM_TRACKS]; /* the quickest wins, in frames; 0 for none */
     uint8_t sum;
 } save_t;
 extern save_t saved;
 void save_load(void);
 bool save_store(void);
+bool any_record(void);
+void records_clear(void);
 /* Where a score comes in the table, or SCORES. */
 uint8_t score_place(uint16_t score);
 void score_insert(uint8_t place, const char *name);

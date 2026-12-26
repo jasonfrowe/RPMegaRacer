@@ -231,7 +231,7 @@ typedef struct
 #define MINIMAP_BYTES (MINIMAP_W * MINIMAP_H / 4)
 
 /* The sprites under the cars (plane 0) and over everything (plane 2). gfx.c has their sizes. */
-#define SPR_LOW 8
+#define SPR_LOW 9
 #define SPR_TOP 28
 
 #define SFX_DATA_MAX 1024 /* the sound effects' PSG streams */

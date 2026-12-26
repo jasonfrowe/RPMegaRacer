@@ -57,7 +57,6 @@ static int8_t level_kept; /* as the save has it */
 
 static void enter_title(void)
 {
-    level_kept = saved.level;
     engine_stop();
     career_start();
     sfx_quiet = true;
@@ -110,13 +109,15 @@ static void title_step(void)
     }
     race_step();
     if (title_frame()) {
-        if (saved.level != level_kept)
+        if (saved.level != level_kept) {
             save_store();
+            level_kept = saved.level;
+        }
         current_track = title_track;
         start_race();
         return;
     }
-    if (++state_timer == 1500) {
+    if (++state_timer == 1500 || is_action_just_pressed(ACTION_ALT_FIRE)) {
         scores_start(-1);
         game_state = STATE_SCORES;
     }
@@ -318,7 +319,7 @@ static void finished_frame(void)
     } else if (career.credits) {
         career.credits--;
     } else {
-        save_store(); /* any lap record */
+        save_store();
         over_start();
         game_state = STATE_OVER;
         return;
@@ -337,6 +338,7 @@ int main(int argc, char **argv)
     music_init();
     sfx_init();
     save_load();
+    level_kept = saved.level;
     title_track = 1;
 
     if (argc >= 3 && strcmp(argv[1], "race") == 0) {

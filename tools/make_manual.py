@@ -37,8 +37,8 @@ def career():
 
 def table():
     g = Game(IMG)
-    laps = [448, 730, 445, 700, 600, 800]
-    g("run 105", "poke saved+3 6", "poke saved+46 " + " ".join(f"{v & 255} {v >> 8}" for v in laps)).tap("s").tap("d").shot("title")
+    races = [2712, 4230, 2772, 4356, 3411, 4590]
+    g("run 105", "poke saved+3 6", "poke saved+46 " + " ".join(f"{v & 255} {v >> 8}" for v in races)).tap("s").tap("d").shot("title")
     return g("poke state_timer " + "219 5").state(SCORES)("run 5").shot("scores")
 
 

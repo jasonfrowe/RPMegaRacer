@@ -15,22 +15,39 @@ static const int8_t pace[NUM_CARS] = {0, -10, 0, 8};
 #define PASS_GAP 14     /* px beside a car to pass it */
 #define LOOK_AHEAD 6    /* racing line points ahead that a car looks for traffic */
 
-/* Every six wins, up to twelve, the rivals tune their cars as the player does. Set by the user's own lap records with
- * a full car: the second round's rivals lap a little slower than those, the third's about as fast. */
-#define ROUND_POWER 18
-#define ROUND_TURN 4 /* 1/32 more speed in the corners */
-#define ROUND_GRIP 5
-/* EASY's rivals are tuned as a round before; EXPERT's as the next. */
-static int8_t rival_tune(void) { return (career.round > 2 ? 2 : (int8_t)career.round) + saved.level; }
+/* A step: 2/256 more power, 3/256 more speed in the corners, half a point of grip. EASY and EXPERT are 9 of them either way.
+ * Each track is tuned to the user's own race times. */
+#define LEVEL_STEPS 9
+#define ROUND_STEPS 9
+static const uint8_t track_steps[NUM_TRACKS] = {6, 7, 10, 14, 0, 0};
+/* Eighths more for each step of the garage, tuned to the user's times with a full one. */
+static const uint8_t keep_more[NUM_TRACKS] = {3, 6, 4, 8, 3, 3};
+
+/* The rivals keep up with the player's garage (on EASY, half way), or tune their cars every six wins, up to twelve, if
+ * that's more. Not both: a full garage is worth about 16 steps. */
+static int8_t rival_steps(void)
+{
+    uint8_t n = 0, wins = (career.round > 2 ? 2 : career.round) * ROUND_STEPS;
+    for (uint8_t i = 0; i < UP_COUNT; i++)
+        n += career.up[i];
+    if (saved.level == LEVEL_EASY)
+        n >>= 1;
+    if (n < wins)
+        n = wins;
+    n += (uint8_t)(n * keep_more[current_track - 1]) >> 3;
+    if (saved.level != LEVEL_EASY)
+        n += track_steps[current_track - 1];
+    return (int8_t)n + saved.level * LEVEL_STEPS;
+}
 
 void ai_init(Racer *r, uint8_t n)
 {
+    int8_t steps = rival_steps();
     r->lane_home = lane_home[n];
     r->lane = r->lane_goal = r->lane_home;
-    r->skill = skill[n] + career_level() * 4 + rival_tune() * ROUND_POWER;
-    if (n != PLAYER)
-        r->car.grip += rival_tune() * ROUND_GRIP;
-    r->pace = pace[n];
+    r->skill = skill[n] + (current_track - 1) * 4 + steps * 2;
+    r->car.grip += steps / 2;
+    r->pace = pace[n] + steps * 3;
     r->car.accel = r->skill;
 }
 
@@ -117,7 +134,7 @@ static int16_t traffic(Racer *r)
 #define CUT_TURN 2      /* and to turn in */
 #define CUT_FRAMES 55   /* from there to the gate */
 #define CUT_WAIT 30     /* and to the turn */
-#define CUT_SPEED 260
+#define CUT_HINT 96     /* how fast to take it, as path_speed[] has it for the line */
 __attribute__((noinline)) static bool shortcut(Racer *r, int16_t *x, int16_t *y)
 {
     if (!trk.gate_w)
@@ -127,7 +144,7 @@ __attribute__((noinline)) static bool shortcut(Racer *r, int16_t *x, int16_t *y)
         return false;
     }
     if (r->cut == CUT_NO)
-        r->cut = (gate_open ? gate_timer > CUT_FRAMES : gate_timer < CUT_WAIT) && rng_u8() < 200 ? CUT_IN : CUT_STAY;
+        r->cut = (gate_open ? gate_timer > CUT_FRAMES : gate_timer < CUT_WAIT) && rng_u8() < 240 ? CUT_IN : CUT_STAY;
     if (r->cut == CUT_STAY)
         return false;
     int16_t gx = (int16_t)trk.gate_x + 16, gy = (int16_t)trk.gate_y + 4;
@@ -179,20 +196,20 @@ __attribute__((noinline)) void ai_drive(Racer *r)
     int16_t steer = err * 2;
     if (steer > 16) steer = 16;
     if (steer < -16) steer = -16;
-    c->steer = (int8_t)steer;
+    c->steer = (int8_t)(steer * (FULL_LOCK / 16));
 
     /* Speed: the slowest hint between here and the aim point. */
     uint8_t hint = 255;
     for (uint8_t k = 0, i = r->wp; k <= look; k++, i = path_next(i))
         if (path_speed[i] < hint)
             hint = path_speed[i];
+    /* The line's own hints are for the bend the shortcut misses. */
+    if (off || (r->cut == CUT_IN && hint > CUT_HINT))
+        hint = CUT_HINT;
     int16_t target = (int16_t)hint * 4;
     target += (int16_t)((target >> 4) * r->pace) >> 4;
-    target += (target >> 5) * (int8_t)(rival_tune() * ROUND_TURN);
     if (r->finished)
         target -= target >> 2; /* cool down lap */
-    if ((off || r->cut == CUT_IN) && target > CUT_SPEED)
-        target = CUT_SPEED;
     if (target > hold)
         target = hold;
 

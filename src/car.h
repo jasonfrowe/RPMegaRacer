@@ -14,6 +14,7 @@
 #define TURN_SLOW 0x0140 /* standing still */
 #define TURN_FAST 0x02C0 /* at SPEED_REF and above */
 #define SPEED_REF 512
+#define FULL_LOCK 32
 
 /* Share of sideways slide removed per frame, out of 256: lower drifts more. */
 #define GRIP_ROAD 72
@@ -57,7 +58,7 @@ typedef struct
     int16_t speed;    /* forward speed, set by car_update() */
 
     /* Controls, set by the driver before car_update(). */
-    int8_t steer;     /* -16..16, + turns left */
+    int8_t steer;     /* + turns left; FULL_LOCK is a rival's most, and the player's tyres set theirs */
     bool gas;
     bool brake;       /* brakes, then reverses */
     uint16_t accel;   /* engine power, ACCEL_BASE is normal */

@@ -88,7 +88,7 @@ void gfx_init(void)
         };
         xram0_write(XRAM_CAR_SPR + i * sizeof(s), &s, sizeof(s));
     }
-    size_low(LOW_OIL, 3, PAL_ITEM, IMG_OIL_SIZE);
+    size_low(LOW_OIL, 4, PAL_ITEM, IMG_OIL_SIZE);
     size_low(LOW_GATE, 1, PAL_AIR, IMG_GATE_SIZE);
     size_low(LOW_PICKUP, 4, PAL_ITEM, IMG_COIN_SIZE);
     size_top(TOP_PUFF, NUM_PUFFS, PAL_FX, IMG_SMOKE_SIZE);

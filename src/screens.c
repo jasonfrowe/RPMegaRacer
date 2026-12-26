@@ -54,8 +54,9 @@ void title_start(void)
     frames = 0;
     cursor = PICK_TRACK;
     text_clear();
-    text_fill(6, 17, 28, 6, ' ', ON(C_NAVY, C_WHITE));
+    text_fill(6, 17, 28, 7, ' ', ON(C_NAVY, C_WHITE));
     title_pick();
+    text_center(22, "DRS: RECORDS", ON(C_NAVY, C_GREY));
     text_fill(0, 28, TXT_COLS, 2, ' ', BAR);
     text_center(28, "STEER  A GAS  B BRAKE  X DRS  Y RESCUE", ON(C_NAVY, C_SILVER));
     text_center(29, "GRAB WRENCHES - WIN RACES - TUNE UP", ON(C_NAVY, C_YELLOW));
@@ -90,6 +91,15 @@ bool title_frame(void)
 
 /* ---- results ---- */
 
+/* A track's quickest win */
+static void put_record(char *buf, uint8_t i)
+{
+    if (saved.best_race[i])
+        put_time(buf, saved.best_race[i]);
+    else
+        memcpy(buf, "-:--.--", 8);
+}
+
 static uint8_t prize, bonus;
 
 void results_start(void)
@@ -103,8 +113,9 @@ void results_start(void)
     uint8_t pay = points[p->place - 1];
     career_points(saved.level < 0 ? pay >> 1 : saved.level > 0 ? pay << 1 : pay);
     career.wrenches = career.wrenches + prize > 99 ? 99 : career.wrenches + prize;
-    if (p->best && (!saved.best_lap[current_track - 1] || p->best < saved.best_lap[current_track - 1])) {
-        saved.best_lap[current_track - 1] = p->best;
+    uint16_t *record = &saved.best_race[current_track - 1];
+    if (p->place == 1 && (!*record || p->time < *record)) {
+        *record = p->time;
         bonus = 50;
         career_points(bonus);
     }
@@ -120,7 +131,6 @@ void results_start(void)
 void results_frame(void)
 {
     char buf[24];
-    const Racer *p = &racers[PLAYER];
     frames++;
     if ((frames & 15) == 1) { /* the others are still coming in */
         for (uint8_t i = 0; i < NUM_CARS; i++) {
@@ -138,8 +148,8 @@ void results_frame(void)
         }
     }
     if (frames == 20) {
-        text(8, 16, "BEST LAP", ON(C_NAVY, C_SILVER));
-        put_time(buf, p->best);
+        text(8, 16, "RECORD", ON(C_NAVY, C_SILVER));
+        put_record(buf, current_track - 1);
         text(24, 16, buf, ON(C_NAVY, C_WHITE));
         if (bonus)
             text(8, 17, "TRACK RECORD!  +500", ON(C_NAVY, C_YELLOW));
@@ -159,7 +169,7 @@ void results_frame(void)
 static const char *const up_names[UP_COUNT] = {"ENGINE", "GEARBOX", "TYRES", "TURBO"};
 enum { SHOP_CASH = UP_COUNT, SHOP_RACE, SHOP_ROWS };
 static const char *const up_notes[SHOP_ROWS] = {
-    "MORE TOP SPEED", "QUICKER OUT OF THE CORNERS", "MORE GRIP, SHORTER SKIDS", "LONGER, STRONGER DRS", "WRENCHES FOR POINTS", "ON TO THE GRID"};
+    "MORE TOP SPEED", "QUICKER STARTS AND EXITS", "TURN TIGHTER, SKID LESS", "LONGER, STRONGER DRS", "WRENCHES FOR POINTS", "ON TO THE GRID"};
 
 static void shop_draw(void)
 {
@@ -215,12 +225,9 @@ void shop_start(void)
     text(5, 4, "THE GARAGE", ON(C_NAVY, C_CYAN));
     text(5, 22, "NEXT:", ON(C_NAVY, C_GREY));
     text(11, 22, track_names[current_track - 1], ON(C_NAVY, C_WHITE));
-    text(5, 24, "BEST LAP", ON(C_NAVY, C_GREY));
+    text(5, 24, "RECORD", ON(C_NAVY, C_GREY));
     char buf[12];
-    if (saved.best_lap[current_track - 1])
-        put_time(buf, saved.best_lap[current_track - 1]);
-    else
-        memcpy(buf, "NONE YET", 9);
+    put_record(buf, current_track - 1);
     text(14, 24, buf, ON(C_NAVY, C_WHITE));
     hud_hearts(33, 24);
     shop_draw();
@@ -298,6 +305,17 @@ bool over_frame(void)
     return false;
 }
 
+static bool asking; /* whether to clear the records */
+
+static void scores_foot(void)
+{
+    text_fill(4, 25, 32, 1, ' ', ON(C_NAVY, C_WHITE));
+    if (asking)
+        text_center(25, "CLEAR THEM?  UP: YES  GAS: NO", ON(C_NAVY, C_YELLOW));
+    else if (any_record())
+        text_center(25, "DRS: CLEAR TRACK RECORDS", ON(C_NAVY, C_GREY));
+}
+
 void scores_start(int8_t mark)
 {
     char buf[12];
@@ -319,16 +337,34 @@ void scores_start(int8_t mark)
     text_center(15, "TRACK RECORDS", ON(C_NAVY, C_CYAN));
     for (uint8_t i = 0; i < NUM_TRACKS; i++) {
         text(8, 17 + i, track_names[i], ON(C_NAVY, C_SILVER));
-        if (saved.best_lap[i])
-            put_time(buf, saved.best_lap[i]);
-        else
-            memcpy(buf, "-:--.--", 8);
+        put_record(buf, i);
         text(25, 17 + i, buf, ON(C_NAVY, C_WHITE));
     }
+    asking = false;
+    scores_foot();
     gfx_view(VIEW_TEXT);
 }
 
 bool scores_frame(void)
 {
+    if (asking) {
+        bool yes = up();
+        if (yes) {
+            records_clear();
+            save_store();
+            sfx_play(SFX_BUY, SFX_PRI_EVENT);
+            scores_start(-1);
+        } else if (chosen()) {
+            asking = false;
+            frames = 0;
+            scores_foot();
+        }
+        return false;
+    }
+    if (is_action_just_pressed(ACTION_ALT_FIRE) && any_record()) {
+        asking = true;
+        scores_foot();
+        return false;
+    }
     return (++frames > 20 && chosen()) || frames > 600;
 }

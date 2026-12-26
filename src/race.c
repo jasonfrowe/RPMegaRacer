@@ -141,7 +141,7 @@ void race_setup(void)
 
 uint8_t drs_time(void)
 {
-    return DRS_TIME + career.up[UP_TURBO] * 20;
+    return DRS_TIME + career.up[UP_TURBO] * 10;
 }
 
 /* A place back on the racing line, a little ahead, clear of other cars. */
@@ -169,9 +169,8 @@ NOINLINE static uint8_t free_point(const Racer *r)
     return i;
 }
 
-NOINLINE void race_rescue(Racer *r)
+NOINLINE static void put_down(Racer *r, uint8_t i)
 {
-    uint8_t i = free_point(r);
     stat_rescues[r - racers]++;
     car_place(&r->car, path_x[i], path_y[i], path_heading[i]);
     r->wp = i;
@@ -181,7 +180,14 @@ NOINLINE void race_rescue(Racer *r)
     r->idle = 0;
 }
 
-/* The helicopter: it comes while the wreck burns, and carries the car to where race_rescue() would put it. */
+void race_rescue(Racer *r)
+{
+    put_down(r, free_point(r));
+}
+
+/* The helicopter: it comes while the wreck burns, and carries the car to where race_rescue() would put it.
+ * There it's put down, though another car may be there by then: a new place would make the picture jump. */
+static uint8_t fly_to;
 #define WAIT_FRAMES 44
 #define FLY_FRAMES 40
 
@@ -234,7 +240,7 @@ NOINLINE static void out_step(Racer *r)
             race_rescue(r);
             return;
         }
-        uint8_t i = free_point(r);
+        uint8_t i = fly_to = free_point(r);
         r->out = OUT_FLY;
         r->out_left = FLY_FRAMES;
         r->fly_x = (int16_t)((FROM_PX(path_x[i]) - c->x) / FLY_FRAMES);
@@ -251,7 +257,7 @@ NOINLINE static void out_step(Racer *r)
     if (--r->out_left == 0) {
         r->out = OUT_NOT;
         car_alt[n] = 0;
-        race_rescue(r);
+        put_down(r, fly_to);
         heli_leave();
     }
 }
@@ -282,7 +288,8 @@ static void player_drive(Racer *r)
     Car *c = &r->car;
     c->gas = input_gas();
     c->brake = input_brake() && !c->gas;
-    c->steer = steer_ramp(input_steer());
+    static const uint8_t lock[UP_MAX + 1] = {27, 30, 32, 35, 37}; /* 85% of a rival's, to 116% */
+    c->steer = (int8_t)((steer_ramp(input_steer()) * lock[career.up[UP_TYRES]]) >> 4);
 
     if (rescue_cooldown)
         rescue_cooldown--;
@@ -329,7 +336,7 @@ NOINLINE static void update_places(void)
 static void update_drs(void)
 {
     Racer *p = &racers[PLAYER];
-    uint16_t engine = ACCEL_BASE + career.up[UP_ENGINE] * 7;
+    uint16_t engine = ACCEL_BASE + career.up[UP_ENGINE] * 13; /* 5% a step */
     p->drs_in_range = false;
     for (uint8_t j = 1; j < NUM_CARS; j++) {
         if (racers[j].place + 1 == p->place && !racers[j].finished) {
@@ -339,7 +346,7 @@ static void update_drs(void)
     }
     if (p->drs_timer) {
         p->drs_timer--;
-        p->car.accel = engine + DRS_ACCEL + career.up[UP_TURBO] * 6;
+        p->car.accel = engine + DRS_ACCEL + career.up[UP_TURBO] * 3;
         return;
     }
     p->car.accel = engine;
@@ -348,7 +355,7 @@ static void update_drs(void)
          * behind the car ahead: it's a tool for passing. */
         uint8_t add = p->drs_in_range ? 3 : (ticks & 1);
         if (career.up[UP_TURBO] > 1)
-            add++;
+            add += ticks & 1;
         p->drs_charge = p->drs_charge + add > DRS_FULL ? DRS_FULL : p->drs_charge + add;
     }
 }
@@ -376,12 +383,12 @@ static void update_rubber_band(void)
     }
 }
 
-/* Tyre smoke, on alternate frames for each car, and a car's knocks. */
+/* Tyre smoke, a car each frame, and a car's knocks. */
 static void effects(uint8_t i)
 {
     Racer *r = &racers[i];
     const Car *c = &r->car;
-    if (((ticks + i) & 3) == 0 && (c->slide > 150 || r->boost || (i == PLAYER && r->drs_timer))) {
+    if (((ticks + i) & 3) == 0 && (c->slide > 150 || r->boost || (i == PLAYER && (r->drs_timer || (career.up[UP_GEARBOX] && c->gas && c->speed < 224))))) {
         uint8_t a = (uint8_t)(c->heading >> 8);
         puff(PX(c->x) + (SIN(a) >> 4), PX(c->y) + (COS(a) >> 4), r->boost || (i == PLAYER && r->drs_timer));
     }
@@ -444,8 +451,6 @@ NOINLINE static void lap_done(uint8_t i, uint8_t lap)
         log_time(t);
         log_str("\n");
     }
-    if (!r->best || t < r->best)
-        r->best = t;
     r->lap_start = race_clock;
     if (i != PLAYER)
         return;
@@ -496,8 +501,8 @@ void race_step(void)
             r->boost--;
             r->car.extra = BOOST_ACCEL;
             r->car.gas = true;
-        } else if (i == PLAYER && r->car.speed < 330) {
-            r->car.extra = career.up[UP_GEARBOX] * 22;
+        } else if (i == PLAYER && r->car.speed < LOW_GEAR) {
+            r->car.extra = career.up[UP_GEARBOX] * 55;
         }
     }
 

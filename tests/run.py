@@ -63,8 +63,8 @@ class Game:
     def poke(self, field, v, n=1, car=0):
         return self(f"poke racers+{CAR[field]}+{car}*sizeof(racers)//4 {le(v, n)}")
 
-    def place(self, x, y, vx=0, vy=0, heading=0):
-        return self.poke("x", x << 8, 4).poke("y", y << 8, 4).poke("vx", vx, 2).poke("vy", vy, 2).poke("heading", heading << 8, 2)
+    def place(self, x, y, vx=0, vy=0, heading=0, car=0):
+        return self.poke("x", x << 8, 4, car).poke("y", y << 8, 4, car).poke("vx", vx, 2, car).poke("vy", vy, 2, car).poke("heading", heading << 8, 2, car)
 
     def shot(self, name):
         return self(f'shot "{self.out}/{name}.png"')
@@ -151,6 +151,39 @@ def caldera(g):
             g("poke cursor 5").tap("space", 0).state(RACING, 900)("run 2")
 
 
+PARTS = ("engine", "gearbox", "tyres", "turbo")
+
+
+def garage(out):
+    """Every step of every part makes a difference, more than the last"""
+    def one(job):
+        part, n = job
+        g = Game(out).race()(f"poke career+{CAREER['up'] + part} {n}", "poke no_crash 1")
+        if part == 0:       # its power
+            g("run 5", "dump racers+19 2")
+        elif part == 1:     # speed off the line
+            g("press space", "run 20", "dump racers+14 2").shot(f"start{n}")
+        elif part == 2:     # how far it turns, flat out
+            g.place(300, 60, vx=0xFE00, heading=64)("poke player_steer 0", "press space", "press a", "run 6", "dump racers+12 2")
+        else:               # DRS: how long, and how strong
+            g("poke racers+61 240", "press c", "run 3", "release c", "dump racers+62 1", "dump racers+19 2")
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "s.txt"
+            f.write_text("\n".join(g.s) + "\n")
+            r = emu("--save-file", Path(tmp) / "t.sav", "--script", f)
+        b = bytes(int(x, 16) for x in re.findall(r"\b[0-9A-Fa-f]{2}\b", r.stdout))
+        if r.returncode or len(b) < 2:
+            return r.stderr[-200:]
+        return (b[0], b[1] + 256 * b[2]) if part == 3 else (b[0] + 256 * b[1],)
+    jobs = [(p, n) for p in range(4) for n in range(5)]
+    with ThreadPoolExecutor(3) as pool:
+        got = dict(zip(jobs, pool.map(one, jobs)))
+    for p, name in enumerate(PARTS):
+        steps = [got[p, n] for n in range(5)]
+        if any(isinstance(s, str) for s in steps) or not all(y > x for a, b in zip(steps, steps[1:]) for x, y in zip(a, b)):
+            return f"{name}: {steps}"
+
+
 def cash(g):
     """Wrenches for points: five at a time, or all of them with every upgrade"""
     g.race()("poke career 0 0").finish(1).tap().state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 12", "poke career 0 0", "poke cursor 4").tap()
@@ -192,6 +225,25 @@ def laps(g):
     g.poke("lap", 1)("run 10", "peek racers+36 0")
 
 
+RECORDS = 46  # in the save: six races, in frames
+
+
+def record(g):
+    """A win sets a record, for the whole race, and a slower win or a quicker second place doesn't"""
+    g.race()("poke career 0 0", "poke race_clock " + le(3000, 2)).finish(1)
+    g("dump saved+46 2").shot("record").tap().state(SHOP)("run 12")
+    for place, clock in (2, 2000), (1, 4000), (1, 2500):
+        g("poke current_track 1", "poke cursor 5").tap("space", 0).state(RACING, 900)("run 2", "poke race_clock " + le(clock, 2)).finish(place)("dump saved+46 2").tap().state(SHOP)("run 12")
+
+
+def clear(g):
+    """The table opens from the title, and clears the records if told to, but not the drivers"""
+    g("run 40", f"poke saved+{RECORDS + 4} 9 9").tap("c")(f"peek game_state {SCORES}").shot("clear").tap("c").shot("clear_sure")
+    g("run 700", f"peek game_state {SCORES}").tap("space")(f"peek saved+{RECORDS + 4} 9 9", f"peek game_state {SCORES}")
+    g.tap("c").tap("w")(f"peek saved+{RECORDS + 4} 0 0", "peek saved+4 82 80 77").shot("cleared")("run 20").tap("c")(f"peek game_state {SCORES}")
+    g("run 20").tap("space").state(TITLE, 60)
+
+
 def grid(track):
     """GO! and the numbers keep off the cars: a picture of each grid"""
     def test(g):
@@ -208,7 +260,7 @@ def looks(track):
     return test
 
 
-TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, title, laps] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, title, laps, record, clear] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
 
 
 def run_script(name, out):
@@ -225,6 +277,10 @@ def run_script(name, out):
         dumped = [int(x, 16) for x in re.findall(r"^([0-9A-Fa-f]{2})\b", r.stdout, re.M)]
         if name == "win" and sorted(dumped) != [1, 2, 3, 4]:
             return f"places {dumped}"
+        if name == "record":
+            times = [int(b + a, 16) for a, b in re.findall(r"^(\w\w) (\w\w)$", r.stdout, re.M)]
+            if len(times) != 4 or not 3000 <= times[0] < 3020 or times[1:3] != [times[0]] * 2 or not 2500 <= times[3] < 2520:
+                return f"records {times}"
         if name == "oil" and dumped[:1] == [0]:
             return "no slip on oil: " + r.stdout
 
@@ -248,7 +304,7 @@ def run_race(track, drs):
 
 def lying():
     """What lies on the road is drawn under plane 1's tiles, so it's never put where one of them is: pickups and oil, over
-    many races on each track, and the gates. And oil never shuts the road: three slicks, apart, with a lane past each"""
+    many races on each track, and the gates. And oil never shuts the road: four slicks, apart, with a lane past each"""
     def lane(info, x, y):
         """The widest way past a slick, in px for a car's middle, at the worst point of the line near it"""
         n, worst = info[2000], 99
@@ -265,11 +321,11 @@ def lying():
         return worst
 
     def track(n):
-        g = Game("")("run 40", f"poke career+{CAREER['round']} 2")
+        g = Game("")("run 40", f"poke career+{CAREER['round']} 3")
         for k in range(12):
             g(f"poke rng_x {(k * 37 + n) % 255 + 1} {k * 91 % 256}", f"poke debug_track {n}", "wait game_state 1 900", "poke state_timer 65 0")
             # Until each pickup has come up (dumped below only if it has)
-            g("poke autopilot 1", "run 420", "dump oil_x 6", "dump oil_y 6", "dump oils 1", "dump pickups 24", "poke game_state 0", "run 2")
+            g("poke autopilot 1", "run 420", "dump oil_x 8", "dump oil_y 8", "dump oils 1", "dump pickups 24", "poke game_state 0", "run 2")
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "s.txt"
             f.write_text("\n".join(g.s) + "\n")
@@ -277,7 +333,7 @@ def lying():
         if r.returncode:
             return r.stderr[-300:]
         b = bytes(int(x, 16) for x in re.findall(r"\b[0-9A-Fa-f]{2}\b", r.stdout))
-        if len(b) != 12 * 37:
+        if len(b) != 12 * 41:
             return f"track {n}: {len(b)} bytes dumped"
         data = (ROOT / f"tracks/built/track{n}.bin").read_bytes()
         plane1 = data[544 + 3072:544 + 6144]
@@ -286,18 +342,18 @@ def lying():
         line = data[:-768][-8570:][6528:]
         seen = 0
         for k in range(12):
-            d = b[37 * k:37 * k + 37]
+            d = b[41 * k:41 * k + 41]
             at = lambda i: int.from_bytes(d[i:i + 2], "little")
-            things += [("oil", at(2 * i), at(6 + 2 * i), 12, 8) for i in range(d[12])]
-            slicks = [(at(2 * i), at(6 + 2 * i)) for i in range(d[12])]
-            if len(slicks) != 3:
+            things += [("oil", at(2 * i), at(8 + 2 * i), 12, 8) for i in range(d[16])]
+            slicks = [(at(2 * i), at(8 + 2 * i)) for i in range(d[16])]
+            if len(slicks) != 4:
                 return f"track {n}: {len(slicks)} slicks"
             for i, a in enumerate(slicks):
                 if lane(line, *a) < 9:
                     return f"track {n}: {lane(line, *a)} px left past the oil at {a}"
                 if any(max(abs(a[0] - b[0]), abs(a[1] - b[1])) < 128 for b in slicks[:i]):
                     return f"track {n}: oil too close together: {slicks}"
-            up = [i for i in range(13, 37, 6) if d[i + 5] == 0]
+            up = [i for i in range(17, 41, 6) if d[i + 5] == 0]
             things += [("pickup", at(i), at(i + 2), 8, 8) for i in up]
             seen += len(up)
         for name, x, y, hw, hh in things:
@@ -311,16 +367,85 @@ def lying():
 
 
 def rounds():
-    """Rivals lap faster each time round the tracks, and on each level"""
+    """Rivals finish sooner every six wins, and on each level"""
     def best(how):
         with tempfile.TemporaryDirectory() as tmp:
-            out = emu("--headless", "--phi2", 0, "--save-file", Path(tmp) / "t.sav", "--", "race", 1, "drs", "full", how).stdout
-        return min(float(t) for t in re.findall(r"LAP car[1-3] lap\d+ +([\d.]+)s", out))
+            out = emu("--headless", "--phi2", 0, "--save-file", Path(tmp) / "t.sav", "--", "race", 1, "drs", how).stdout
+        return min(float(t) for t in re.findall(r"FINISH car[1-3] place\d +([\d.]+)s", out))
     with ThreadPoolExecutor(3) as pool:
-        laps = list(pool.map(best, ("easy", 0, 1, 2)))
+        races = list(pool.map(best, ("easy", 0, 1, 2)))
         expert = best("expert")
-    if not laps[0] > laps[1] > laps[2] > laps[3] or not laps[1] > expert:
-        return f"best laps {laps}"
+    if not races[0] > races[1] > races[2] > races[3] or not races[1] > expert:
+        return f"best races {races}"
+
+
+def keeping(out):
+    """The rivals' power on the grid: more for each step of the garage (half on EASY), or for every six wins if that's more,
+    by a share that depends on the track"""
+    def grid(track, level, ups, rounds):
+        g = Game(out)("run 40", f"poke saved+3 {1 + 16 * (level & 15)}", f"poke career+{CAREER['up']} {' '.join(map(str, ups))}", f"poke career+{CAREER['round']} {rounds}")
+        g(f"poke debug_track {track}").state(COUNTDOWN, 900)("run 2", *[f"dump racers+40+{c}*sizeof(racers)//4 2" for c in (1, 2, 3)])
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "s.txt"
+            f.write_text("\n".join(g.s) + "\n")
+            r = emu("--save-file", Path(tmp) / "t.sav", "--script", f)
+        b = [int(x, 16) for x in re.findall(r"\b[0-9A-Fa-f]{2}\b", r.stdout)]
+        return [b[i] + 256 * b[i + 1] for i in (0, 2, 4)] if len(b) == 6 else r.stderr[-200:]
+    # track, level, garage, rounds: the steps they should be tuned by
+    want = {(1, 0, (0, 0, 0, 0), 0): 6, (1, 0, (1, 0, 2, 0), 0): 10, (1, 0, (4, 4, 4, 4), 0): 28, (1, 0, (4, 4, 4, 4), 1): 28,
+            (1, 0, (0, 0, 0, 0), 1): 18, (1, 0, (4, 4, 4, 4), 3): 30, (1, -1, (0, 0, 0, 0), 0): -9, (1, -1, (4, 4, 4, 4), 0): 2,
+            (1, 1, (4, 4, 4, 4), 2): 39, (3, 0, (0, 0, 0, 0), 0): 10, (4, 0, (4, 4, 4, 4), 0): 46, (4, 1, (4, 4, 4, 4), 2): 59,
+            (5, 0, (4, 4, 4, 4), 0): 22, (6, 0, (4, 4, 4, 4), 0): 22, (6, 0, (0, 0, 0, 0), 0): 0}
+    with ThreadPoolExecutor(3) as pool:
+        got = dict(zip(want, pool.map(lambda j: grid(*j), want)))
+    bad = {j: got[j] for j, n in want.items() if got[j] != [own + 4 * (j[0] - 1) + 2 * n for own in (248, 256, 262)]}
+    return bad and f"power {bad}"
+
+
+def landing(out):
+    """The helicopter puts the car down where it was flying to, even if a rival is there by then: the picture never jumps"""
+    def fly(blocked):
+        g = Game(out).race()("poke no_crash 0").place(300, 50, vy=0x10000 - 620)("wait racers+55 2 120")
+        for k in range(45):
+            if blocked and 20 < k < 42:
+                g.place(*blocked, car=1)
+            g("run 1", "dump racers 8")
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "s.txt"
+            f.write_text("\n".join(g.s) + "\n")
+            r = emu("--save-file", Path(tmp) / "t.sav", "--script", f)
+        b = bytes(int(x, 16) for x in re.findall(r"\b[0-9A-Fa-f]{2}\b", r.stdout))
+        return [(int.from_bytes(b[i:i + 4], "little") >> 8, int.from_bytes(b[i + 4:i + 8], "little") >> 8) for i in range(0, len(b), 8)]
+    free = fly(None)
+    if len(free) != 45:
+        return f"{len(free)} frames seen"
+    for path in free, fly(free[40]):
+        jump = max(math.dist(a, b) for a, b in zip(path, path[1:]))
+        if jump > 6:
+            return f"a jump of {jump:.0f} px"
+
+
+def old_save(out):
+    """A save from 2.0 keeps its scores and level, but not its lap records"""
+    d = bytearray(b"MR" + bytes([1, 0x11]) + b"JAS\0\x34\x12\x09" + b"RPM\0\x01\x00\x01" * 5 + bytes([200, 1] * 6))
+    s = 0x5A
+    for b in d:
+        s = ((s << 1 | s >> 7) & 0xFFFF) + b & 0xFF
+    with tempfile.TemporaryDirectory() as tmp:
+        sav, f = Path(tmp) / "t.sav", Path(tmp) / "s.txt"
+        # One run to see how the emulator keeps a file; then ours in its place
+        g = Game(out)("run 40").tap("s").tap("d").tap("space", 0).state(COUNTDOWN)("run 5")
+        f.write_text("\n".join(g.s) + "\n")
+        emu("--save-file", sav, "--script", f)
+        raw = sav.read_bytes()
+        at = raw.find(b"MR" + b"\x02")
+        if at < 0:
+            return "no save found"
+        sav.write_bytes(raw[:at] + bytes(d) + bytes([s]) + raw[at + 59:])
+        g = Game(out)("run 40", "peek saved+2 2 17 74 65 83 0 52 18 9", f"peek saved+{RECORDS} " + " ".join("0" * 12))
+        f.write_text("\n".join(g.s) + "\n")
+        r = emu("--save-file", sav, "--script", f)
+        return r.returncode and (r.stdout + r.stderr)[-300:]
 
 
 def level(out):
@@ -351,6 +476,10 @@ def main():
     out = Path(a.out or tempfile.mkdtemp())
     out.mkdir(parents=True, exist_ok=True)
     jobs["level"] = lambda: level(out)
+    jobs["keeping"] = lambda: keeping(out)
+    jobs["landing"] = lambda: landing(out)
+    jobs["old_save"] = lambda: old_save(out)
+    jobs["garage"] = lambda: garage(out)
     jobs.update({n: lambda n=n: run_script(n, out) for n in TESTS})
     if a.list:
         return print(*jobs, sep="\n")

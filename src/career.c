@@ -18,12 +18,6 @@ void career_points(uint16_t tens)
     career.score = career.score > 0xFFFF - tens ? 0xFFFF : career.score + tens;
 }
 
-uint8_t career_level(void)
-{
-    uint8_t l = current_track - 1 + career.round * NUM_TRACKS;
-    return l > 14 ? 14 : l;
-}
-
 uint8_t upgrade_cost(uint8_t which)
 {
     uint8_t l = career.up[which];
@@ -64,7 +58,7 @@ bool cash_in(void)
 /* ---- the save ---- */
 
 #define MAGIC 0x524D /* "MR" */
-#define VERSION 1
+#define VERSION 2 /* 1 had lap records */
 static const char path[] = "SAVE:megaracer.dat", new_path[] = "SAVE:megaracer.new";
 
 static uint8_t sum(void)
@@ -98,10 +92,27 @@ void save_load(void)
         n = read(fd, &saved, sizeof(saved));
         close(fd);
     }
-    if (n != sizeof(saved) || saved.magic != MAGIC || saved.version != VERSION || saved.sum != sum()
+    if (n != sizeof(saved) || saved.magic != MAGIC || saved.version < 1 || saved.version > VERSION || saved.sum != sum()
         || saved.reached < 1 || saved.reached > NUM_TRACKS
         || saved.level < LEVEL_EASY || saved.level > LEVEL_EXPERT)
         defaults();
+    if (saved.version == 1) {
+        saved.version = VERSION;
+        records_clear();
+    }
+}
+
+bool any_record(void)
+{
+    for (uint8_t i = 0; i < NUM_TRACKS; i++)
+        if (saved.best_race[i])
+            return true;
+    return false;
+}
+
+void records_clear(void)
+{
+    memset(saved.best_race, 0, sizeof(saved.best_race));
 }
 
 /* As the RP6502 docs advise: write a new file, then rename it over the old. */

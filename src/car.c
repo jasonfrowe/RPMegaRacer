@@ -185,7 +185,7 @@ void car_update(Car *c)
         c->slip--;
         c->heading += (int16_t)c->spin << 8;
     } else {
-        c->heading += (int16_t)((rate * c->steer) >> 4);
+        c->heading += (int16_t)((rate * c->steer) >> 5); /* rate is 704 at most, steer 37 */
     }
 
     uint8_t a = (uint8_t)(c->heading >> 8);

@@ -18,8 +18,8 @@ typedef enum
 /* The sprites, by what they're for. */
 enum
 {
-    LOW_OIL,             /* 3 */
-    LOW_GATE = 3,
+    LOW_OIL,             /* 4 */
+    LOW_GATE = 4,
     LOW_PICKUP,          /* 4 */
 };
 enum

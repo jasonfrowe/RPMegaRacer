@@ -15,6 +15,7 @@
 #define DRS_FULL 240
 #define DRS_TIME 150     /* and more with the shop's turbo: drs_time() */
 #define DRS_ACCEL 72     /* extra engine power while it's open */
+#define LOW_GEAR 416     /* the gearbox pulls harder below this */
 #define BOOST_TIME 32    /* frames on a boost pad's push */
 #define BOOST_ACCEL 200
 #define DRS_RANGE 6      /* racing line points (~48 px) to the car ahead */
@@ -35,7 +36,7 @@ typedef struct
     int8_t lane_goal;
     int8_t lane_home;
     uint16_t skill;   /* engine power before rubber banding */
-    int8_t pace;      /* corner speed trim, 1/256 of the hint */
+    int16_t pace;     /* corner speed trim, 1/256 of the hint */
     uint8_t stuck;    /* frames trying to move and not moving */
     uint8_t reverse;  /* frames left backing out of trouble */
     uint8_t cut;      /* a CUT_: through the gate, or not */
@@ -43,7 +44,6 @@ typedef struct
 
     uint8_t boost;    /* frames left of a pad's push */
     uint16_t time;    /* frames, once finished */
-    uint16_t best;    /* lap, in frames; 0 for none yet */
     uint16_t lap_start;
     uint8_t laps_done; /* so that backing over the line and across again is no lap */
 
