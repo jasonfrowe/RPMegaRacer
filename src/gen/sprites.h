@@ -12,7 +12,7 @@ enum {
     PAL_COUNT
 };
 
-#define SPRITES_BYTES 7392
+#define SPRITES_BYTES 7520
 
 /* Offsets in sprites_t's img, the bytes in a frame, and the size */
 #define IMG_OIL 0u
@@ -27,37 +27,40 @@ enum {
 #define IMG_CAN 1216u
 #define IMG_CAN_BYTES 128u
 #define IMG_CAN_SIZE MODE5_SIZE(16, 16)
-#define IMG_SMOKE 1472u
+#define IMG_YOU 1472u
+#define IMG_YOU_BYTES 128u
+#define IMG_YOU_SIZE MODE5_SIZE(16, 16)
+#define IMG_SMOKE 1600u
 #define IMG_SMOKE_BYTES 32u
 #define IMG_SMOKE_SIZE MODE5_SIZE(8, 8)
-#define IMG_SPARK 1600u
+#define IMG_SPARK 1728u
 #define IMG_SPARK_BYTES 32u
 #define IMG_SPARK_SIZE MODE5_SIZE(8, 8)
-#define IMG_BOOM 1664u
+#define IMG_BOOM 1792u
 #define IMG_BOOM_BYTES 512u
 #define IMG_BOOM_SIZE MODE5_SIZE(32, 32)
-#define IMG_HELI 3712u
+#define IMG_HELI 3840u
 #define IMG_HELI_BYTES 512u
 #define IMG_HELI_SIZE MODE5_SIZE(32, 32)
-#define IMG_GATE 4736u
+#define IMG_GATE 4864u
 #define IMG_GATE_BYTES 128u
 #define IMG_GATE_SIZE MODE5_SIZE(32, 8)
-#define IMG_TORNADO 4864u
+#define IMG_TORNADO 4992u
 #define IMG_TORNADO_BYTES 192u
 #define IMG_TORNADO_SIZE MODE5_SIZE(16, 24)
-#define IMG_N3 5440u
+#define IMG_N3 5568u
 #define IMG_N3_BYTES 384u
 #define IMG_N3_SIZE MODE5_SIZE(24, 32)
-#define IMG_N2 5824u
+#define IMG_N2 5952u
 #define IMG_N2_BYTES 384u
 #define IMG_N2_SIZE MODE5_SIZE(24, 32)
-#define IMG_N1 6208u
+#define IMG_N1 6336u
 #define IMG_N1_BYTES 384u
 #define IMG_N1_SIZE MODE5_SIZE(24, 32)
-#define IMG_GO 6592u
+#define IMG_GO 6720u
 #define IMG_GO_BYTES 768u
 #define IMG_GO_SIZE MODE5_SIZE(48, 32)
-#define IMG_DOT 7360u
+#define IMG_DOT 7488u
 #define IMG_DOT_BYTES 8u
 #define IMG_DOT_SIZE MODE5_SIZE(4, 4)
 

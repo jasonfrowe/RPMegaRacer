@@ -1,12 +1,12 @@
 # Handoff: 2026-12-25
 
 ## State
-- **2.1 is on `main`**, and so in the web player. SDK 0.46.
-- **The GitHub release `V2.1` is out**, 2026-12-25, with the ROM and the manual. The manual's cover has the version.
+- **2.1.1 is on `main`**, and so in the web player. SDK 0.46.
+- **The GitHub release `V2.1.1` is out**, 2026-12-25, with the ROM and the manual. The manual's cover has the version.
 - README.md lists what's in the game, CLAUDE.md says how it's put together. The manual is `docs/manual/`, 16 pages; the film in README.md is
   `docs/mega_racer.gif`.
-- `tests/run.py`: 43, all passing in the emulator. All six tracks race with 3 dropped frames at most, and 1 at the hardest (`drs full expert 3`).
-- Room: 1.3 KB of RAM above the variables, of which the stack uses about 80 bytes.
+- `tests/run.py`: 44, all passing in the emulator. All six tracks race with 3 dropped frames at most, and 1 at the hardest (`drs full expert 3`).
+- Room: 1.2 KB of RAM above the variables, of which the stack uses about 80 bytes.
 - The user has played it a good deal, to 10 wins in a career, and called it ready for release.
 
 - **New in 2.1**: rules from the Atari 7800 version, which the user has played a lot. Oil never shuts the road; the race goes on after
@@ -23,6 +23,11 @@
   harder, and DRS gets used more, coming from behind. Best races with everything since: 0:36.55, 0:59.11, 0:36.78, 0:55.13, 0:46.38, 0:59.70.
   And records are whole races won, not laps; DRS on the title shows them, and clears them.
 
+- **New in 2.1.1**, from the feedback on 2.0 (GitHub issue 1): an arrow marked YOU is under the player's car on the grid until GO! goes; the
+  high score text stays in its box; and the barriers are whole. FROSTBITE and CALDERA need three times the tiles that fit, and merging
+  went by colour alone, so a white block of barrier turned to snow. Now `merge()` in `make_tracks.py` knows what a pixel shows.
+  Walls and racing lines are the same as before.
+
 ## The user has decided
 - The rivals are to be as hard to beat as the Atari 7800 version's.
 - Rivals use the shortcuts. The pause menu is RESUME or QUIT TO MENU.
@@ -35,7 +40,7 @@ Made since the user last said how it plays:
 - **Cashing in** pays 200 points a wrench (`CASH_TENS`); a win is 1000. Does it swamp the score?
 
 ## To check on hardware
-Nobody has said that 2.0 or 2.1 has run on a real Picocomputer.
+Nobody has said that 2.0, 2.1 or 2.1.1 has run on a real Picocomputer.
 - That the music holds while a track loads, and while PCM samples play.
 - Dropped frames: the emulator is close, not exact.
 - That scores are still there after turning it off.

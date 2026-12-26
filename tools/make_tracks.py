@@ -34,6 +34,9 @@ W, H = 512, 384
 SET_A, SET_B, SET_O = 256, 224, 160      # as in src/xram.h
 PATH_MAX = 250
 BARRIER = 6                              # px thick
+# What a pixel shows, and the price of showing something else there when tiles are merged
+GROUND, ROAD, LINE, WALL = range(4)
+MISSING = (0, 2000, 8000, 40000)
 YY, XX = np.mgrid[0:H, 0:W].astype(float)
 
 
@@ -186,7 +189,7 @@ def paint(n, spec, theme, road, out, path):
     verge = texture(n + 80, theme.get("verge", theme["ground"]), theme.get("grain", 5) + 2, 0.4)
 
     img = ground.copy()
-    drawn = scenery.on_the_ground(img, spec, theme, out)        # ponds, sheds, shadows of trees
+    scenery.on_the_ground(img, spec, theme, out)                # shadows of trees
     mix(img, out + 0.5, verge)
     mix(img, road + 0.5, tar)
 
@@ -203,6 +206,9 @@ def paint(n, spec, theme, road, out, path):
     mix(img, kerb * (phase >= 0.5), theme["kerb"][1])
     mix(img, band(road, 3.4, 4.2) * (curve > 0.20), (20, 20, 24), 0.7)
 
+    kinds = np.where(road > 0, ROAD, GROUND)
+    kinds[(band(road, 4.5, 5.6) > 0.4) | (kerb > 0.4)] = LINE
+
     # the start: squares across the road
     x0, y0, h0 = path["x"][0], path["y"][0], round(path["h"][0] / 64) * math.pi / 2        # squarely across
     fx, fy = -math.sin(h0), -math.cos(h0)
@@ -217,6 +223,9 @@ def paint(n, spec, theme, road, out, path):
         core = (np.abs(v - side) < 6) & (u < -back + 10)
         mix(img, (box & ~core & here).astype(float) if back < 60 else (box & ~core & (road > 0)).astype(float), theme["line"], 0.8)
 
+        kinds[box & ~core & (road > 0)] = LINE
+    kinds[line] = LINE
+
     # the boost pads: chevrons that point the way
     for i, lane in path["pads"]:
         h = path["h"][i] * 2 * math.pi / 256
@@ -228,6 +237,7 @@ def paint(n, spec, theme, road, out, path):
         wave = ((a + np.abs(b) * 0.8 + 40) % 8) < 4
         mix(img, (pad & wave & (np.abs(b) < 8)).astype(float), theme.get("pad", (60, 220, 255)))
         mix(img, (pad & (np.abs(b) >= 8)).astype(float), (240, 240, 255))
+        kinds[pad] = LINE
 
     # the barrier: blocks of two colours, lit from the top left, and its shadow
     d = -out
@@ -249,7 +259,8 @@ def paint(n, spec, theme, road, out, path):
     img[ey, ex] = img[ey, ex] * (1 - a) + c * a
     rim = np.clip(band(d, BARRIER - 0.6, BARRIER + 0.6) + band(d, -0.6, 0.4) * 0.6, 0, 1)
     mix(img, rim, theme.get("rim", (18, 18, 26)), 0.8)
-    return np.clip(img, 0, 255), drawn
+    kinds[(d > -0.5) & (d < BARRIER + 0.5)] = WALL
+    return np.clip(img, 0, 255), kinds
 
 
 # --------------------------------------------------------------------------- tiles
@@ -269,32 +280,50 @@ def tiles_of(a):
     return a.reshape(h, 8, w, 8, *a.shape[2:]).swapaxes(1, 2).reshape(h * w, 8, 8, *a.shape[2:])
 
 
-def merge(tiles, limit):
-    """At most limit different tiles: (the tiles, which for each cell, how many it had)"""
+def merge(tiles, limit, kinds):
+    """At most limit different tiles: (the tiles, which for each cell, how many it had, the most pixels of
+    barrier that a cell has wrong). The rest are drawn as the likest that's left. kinds: what each pixel shows, from paint()"""
     flat = tiles.reshape(len(tiles), -1)
-    uniq, which, count = np.unique(flat, axis=0, return_inverse=True, return_counts=True)
+    uniq, first, which, count = np.unique(flat, axis=0, return_index=True, return_inverse=True, return_counts=True)
     which = which.ravel()
-    had = len(uniq)
+    had, torn = len(uniq), 0
     if had > limit:
+        # By colour alone, a white block of the barrier is much like snow. So a pixel that shows another thing costs
+        # more than one that's only another colour: a hole in the barrier most, then in a line, and grass least.
+        k = kinds.reshape(len(tiles), -1)[first]
         f = unrgb(uniq).reshape(had, -1).astype(np.float32)
         d = (f ** 2).sum(1)[:, None] + (f ** 2).sum(1)[None] - 2 * f @ f.T
-        cost = d * np.minimum(count[:, None], count[None])
-        np.fill_diagonal(cost, np.inf)
-        to, alive = np.arange(had), had
-        while alive > limit:
-            i, j = np.unravel_index(cost.argmin(), cost.shape)
-            if count[i] < count[j]:
-                i, j = j, i
-            to[to == j] = i                    # j is drawn as i from now on
-            count[i] += count[j]
-            cost[j] = cost[:, j] = np.inf
-            row = d[i] * np.minimum(count[i], count)
-            live = np.isfinite(cost[i])
-            cost[i, live] = cost[live, i] = row[live]
-            alive -= 1
-        keep = np.unique(to)
-        uniq, which = uniq[keep], np.searchsorted(keep, to[which])
-    return uniq.reshape(-1, 8, 8), which, had
+        for kind, price in enumerate(MISSING):
+            m = (k == kind).astype(np.float32)
+            d += price * (m.sum(1)[:, None] + m.sum(1)[None] - 2 * m @ m.T)
+        d = np.maximum(d, 0)
+        np.fill_diagonal(d, 0)
+        # Drop the one that's missed least, until they fit; then see if another would stand for its lot better.
+        cost, kept = d * count[:, None], np.ones(had, bool)        # cost[a, b]: a's cells drawn as b
+        near2 = np.argsort(cost, 1)[:, :2]
+        everyone = np.arange(had)
+        while kept.sum() > limit:
+            best, nxt = near2.T
+            loss = np.bincount(best, cost[everyone, nxt] - cost[everyone, best], had)
+            loss[~kept] = np.inf
+            out = int(loss.argmin())
+            kept[out] = False
+            cost[:, out] = np.inf
+            redo = np.nonzero((near2 == out).any(1))[0]
+            near2[redo] = np.argsort(cost[redo], 1)[:, :2]
+        keep = np.nonzero(kept)[0]
+        for _ in range(20):
+            own = d[:, keep].argmin(1)
+            new = [np.nonzero(own == i)[0] for i in range(len(keep))]
+            new = np.array([g[(d[g][:, g] * count[g][:, None]).sum(0).argmin()] for g in new])
+            if (new == keep).all():
+                break
+            keep = new
+        keep = np.sort(keep)
+        to = d[:, keep].argmin(1)
+        torn = int(((k == WALL) != (k[keep[to]] == WALL)).sum(1).max())
+        uniq, which = uniq[keep], to[which]
+    return uniq.reshape(-1, 8, 8), which, had, torn
 
 
 def quantise(img, colours):
@@ -322,10 +351,10 @@ def reach(path, gate):
     return n.ravel()
 
 
-def pack(img, over, lain_on):
+def pack(img, over, lain_on, kinds):
     """track_xram_t, and a note of how it went. lain_on: from reach()"""
     c = quantise(img, 255)
-    tiles, which, had = merge(tiles_of(c), SET_A + SET_B - 1)
+    tiles, which, had, torn = merge(tiles_of(c), SET_A + SET_B - 1, tiles_of(kinds))
     colours = np.unique(tiles)
     pal = np.zeros(256, int)
     pal[1:len(colours) + 1] = colours
@@ -359,7 +388,7 @@ def pack(img, over, lain_on):
     packed = (os[:, ::2] << 4 | os[:, 1::2]).astype(np.uint8)
     blob = (struct.pack("<256H", *pal) + struct.pack("<16H", *opal) + map_a.tobytes() + map_b.tobytes()
             + ow.ravel().astype(np.uint8).tobytes() + a.tobytes() + b.tobytes() + packed.tobytes())
-    note = f"{had} tiles{'' if had <= SET_A + SET_B - 1 else f' merged to {len(tiles)}'}, {len(colours)} colours, {len(ou)} over"
+    note = f"{had} tiles{'' if had <= SET_A + SET_B - 1 else f' merged to {len(tiles)}, barrier torn by {torn} px of 64 at most'}, {len(colours)} colours, {len(ou)} over"
     shown = unrgb(tiles)[which.reshape(H // 8, W // 8)].swapaxes(1, 2).reshape(H, W, 3).astype(np.uint8)
     return blob, note, shown
 
@@ -393,9 +422,9 @@ def build(n, png=None):
         lane_shut |= (near(lane) < gate.get("width", 30) / 2) & (spec.get("width", 54) / 2 - near(guide) < 0)
     path = rl.racing_line(guide, lane_shut, spec)
     path["pads"] = [(int(f * path["n"]) % path["n"], lane) for f, lane in spec.get("pads", ())]
-    img, _ = paint(n, spec, theme, road, out, path)
+    img, kinds = paint(n, spec, theme, road, out, path)
     over = scenery.overhead(img, spec, theme, road, out, path)
-    blob, note, shown = pack(img, over, reach(path, gate))
+    blob, note, shown = pack(img, over, reach(path, gate), kinds)
 
     grass = ((road < 0) & (out > 0)).reshape(48, 8, 64, 8).mean((1, 3)) > 0.5
     ram = np.packbits(cells, axis=1).tobytes() + np.packbits(grass, axis=1).tobytes()

@@ -273,8 +273,10 @@ void over_start(void)
     text(10, 12, "RACES WON", ON(C_NAVY, C_GREY));
     put_num(buf, career.races, 3, ' ');
     text(26, 12, buf, ON(C_NAVY, C_WHITE));
-    if (place < SCORES)
-        text_center(15, "A HIGH SCORE!  YOUR INITIALS:", ON(C_NAVY, C_CYAN));
+    if (place < SCORES) {
+        text_center(14, "A HIGH SCORE!", ON(C_NAVY, C_CYAN));
+        text_center(16, "YOUR INITIALS:", ON(C_NAVY, C_CYAN));
+    }
     gfx_view(VIEW_TEXT);
 }
 

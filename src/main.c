@@ -164,6 +164,11 @@ static void countdown_draw(void)
     static bool under;
     top_hide(TOP_COUNT);
     top_hide(TOP_GO);
+    /* Which car is yours: under it, where every grid is clear. */
+    if (state_timer)
+        top_put(TOP_ICON + 1, PX(racers[PLAYER].car.x), PX(racers[PLAYER].car.y) + 18 + ((state_timer >> 3) & 1), IMG_YOU);
+    else
+        top_hide(TOP_ICON + 1);
     if (state_timer > 60) {
         under = PX(racers[PLAYER].car.y) + scroll_y < 108;
         uint8_t n = (uint8_t)((state_timer - 61) / 60), t = (uint8_t)((state_timer - 61) % 60);

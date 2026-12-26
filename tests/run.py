@@ -202,7 +202,7 @@ def lose(g):
 
 
 def table(g):
-    g.race()("poke career 255 20", f"poke career+{CAREER['credits']} 0").finish(2).tap().state(OVER)("run 30")
+    g.race()("poke career 255 20", f"poke career+{CAREER['credits']} 0").finish(2).tap().state(OVER)("run 30").shot("high_score")
     g.tap("w").tap("space").tap("space").tap("space", 0).state(SCORES)("run 5", "peek saved+4 66 65 65").shot("scores")
     g("run 30").tap("space", 0).state(TITLE)("run 30").tap("space", 0).state(COUNTDOWN)
 
@@ -252,6 +252,12 @@ def grid(track):
     return test
 
 
+def yours(g):
+    """An arrow under your car on the grid, that goes when GO! does (top[22] is its sprite, six bytes each with y at 2, and 300 is off the screen)"""
+    g("run 40", "poke debug_track 1").state(COUNTDOWN)("run 30", "dump top+134 2").state(RACING)("run 20", "dump top+134 2").shot("yours")
+    g("run 60", "peek top+134 " + le(300, 2))
+
+
 def looks(track):
     def test(g):
         g.race(track)(f"poke autopilot 1", "run 420").shot(f"track{track}")
@@ -260,7 +266,7 @@ def looks(track):
     return test
 
 
-TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, title, laps, record, clear] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, title, laps, record, clear, yours] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
 
 
 def run_script(name, out):
@@ -281,6 +287,8 @@ def run_script(name, out):
             times = [int(b + a, 16) for a, b in re.findall(r"^(\w\w) (\w\w)$", r.stdout, re.M)]
             if len(times) != 4 or not 3000 <= times[0] < 3020 or times[1:3] != [times[0]] * 2 or not 2500 <= times[3] < 2520:
                 return f"records {times}"
+        if name == "yours" and any(not 60 < y < 200 for y in (int(b + a, 16) for a, b in re.findall(r"^(\w\w) (\w\w)$", r.stdout, re.M))):
+            return "no arrow: " + r.stdout
         if name == "oil" and dumped[:1] == [0]:
             return "no slip on oil: " + r.stdout
 
