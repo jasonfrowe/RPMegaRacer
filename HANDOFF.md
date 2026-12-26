@@ -1,15 +1,15 @@
 # Handoff: 2026-12-25
 
 ## State
-- **2.0 is on `main`**, and so in the web player. `winner`, the branch it was made on, is level with it. SDK 0.46.
-- **The GitHub release `V2.0` is out**, published by the user 2026-12-24, with the ROM and the manual. What comes next is a new version.
+- **2.1 is on `main`**, and so in the web player. SDK 0.46.
+- **The GitHub release `V2.1` is out**, 2026-12-25, with the ROM and the manual. The manual's cover has the version.
 - README.md lists what's in the game, CLAUDE.md says how it's put together. The manual is `docs/manual/`, 16 pages; the film in README.md is
   `docs/mega_racer.gif`.
 - `tests/run.py`: 43, all passing in the emulator. All six tracks race with 3 dropped frames at most, and 1 at the hardest (`drs full expert 3`).
 - Room: 1.3 KB of RAM above the variables, of which the stack uses about 80 bytes.
 - The user has played it a good deal, to 10 wins in a career, and called it ready for release.
 
-- **Since 2.0, not released**: rules from the Atari 7800 version, which the user has played a lot. Oil never shuts the road; the race goes on after
+- **New in 2.1**: rules from the Atari 7800 version, which the user has played a lot. Oil never shuts the road; the race goes on after
   the flag until a press; all tracks are open; two hearts in reserve; and a round is six wins, not a time past CALDERA, where a career may start.
   And its garage: half the turbo, engine 5% a step, tyres that turn the car (85% of a rival's lock at first, 116% with all four), a gearbox
   that's felt off the line; 8% of pickups are DRS canisters, not 18%; a fourth slick.
@@ -21,7 +21,7 @@
   best 0:38.18, 0:59.11, 0:37.48, 0:56.68, 0:48.85, 1:02.55, with the best rival 3 to 6% behind. `keep_more` now brings that to about 1% on each
   track, give or take 1%. Then, on EXPERT, 12 wins before game over:
   harder, and DRS gets used more, coming from behind. Best races with everything since: 0:36.55, 0:59.11, 0:36.78, 0:55.13, 0:46.38, 0:59.70.
-  And records are whole races won, not laps; DRS on the title shows them, and clears them. The film is new too. Next: a release, 2.1.
+  And records are whole races won, not laps; DRS on the title shows them, and clears them.
 
 ## The user has decided
 - The rivals are to be as hard to beat as the Atari 7800 version's.
@@ -35,7 +35,7 @@ Made since the user last said how it plays:
 - **Cashing in** pays 200 points a wrench (`CASH_TENS`); a win is 1000. Does it swamp the score?
 
 ## To check on hardware
-Nobody has said that 2.0 has run on a real Picocomputer.
+Nobody has said that 2.0 or 2.1 has run on a real Picocomputer.
 - That the music holds while a track loads, and while PCM samples play.
 - Dropped frames: the emulator is close, not exact.
 - That scores are still there after turning it off.
