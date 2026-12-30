@@ -1,7 +1,7 @@
 # Handoff: 2026-12-25
 
 ## State
-- **QUIT is on the title** (2026-12-30): the program ends, and a launcher like `../RP6502_Arcade` comes back. Tested in the emulator only; the manual doesn't have it yet.
+- **QUIT is on the title** (2026-12-30): the program ends, and a launcher like `../RP6502_Arcade` comes back. The manual has it too. Released as `V2.1.2`, 2026-12-30. Tested in the emulator only.
 - **2.1.1 is on `main`**, and so in the web player. SDK 0.46.
 - **The GitHub release `V2.1.1` is out**, 2026-12-25, with the ROM and the manual. The manual's cover has the version.
 - README.md lists what's in the game, CLAUDE.md says how it's put together. The manual is `docs/manual/`, 16 pages; the film in README.md is
