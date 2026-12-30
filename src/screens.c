@@ -29,15 +29,15 @@ static const uint8_t racer_colours[NUM_CARS] = {C_RED, C_BLUE, C_YELLOW, C_GREEN
 /* ---- the title ---- */
 
 static const char *const level_names[3] = {"EASY", "NORMAL", "EXPERT"};
-enum { PICK_TRACK, PICK_LEVEL };
+enum { PICK_TRACK, PICK_LEVEL, PICK_QUIT, PICKS };
 
 static void title_row(uint8_t row, const char *s)
 {
     uint8_t y = 20 + row, bg = cursor == row ? C_BLUE : C_NAVY;
     text_fill(7, y, 26, 1, ' ', ON(bg, C_WHITE));
-    text(8, y, row == PICK_TRACK ? "TRACK" : "LEVEL", ON(bg, C_SILVER));
+    text(8, y, row == PICK_TRACK ? "TRACK" : row == PICK_LEVEL ? "LEVEL" : "QUIT", ON(bg, C_SILVER));
     text(16, y, s, ON(bg, C_WHITE));
-    if (cursor == row) {
+    if (cursor == row && row != PICK_QUIT) {
         text(14, y, "\x11", ON(bg, C_YELLOW));
         text(31, y, "\x10", ON(bg, C_YELLOW));
     }
@@ -47,6 +47,7 @@ static void title_pick(void)
 {
     title_row(PICK_TRACK, track_names[title_track - 1]);
     title_row(PICK_LEVEL, level_names[saved.level + 1]);
+    title_row(PICK_QUIT, "");
 }
 
 void title_start(void)
@@ -54,23 +55,27 @@ void title_start(void)
     frames = 0;
     cursor = PICK_TRACK;
     text_clear();
-    text_fill(6, 17, 28, 7, ' ', ON(C_NAVY, C_WHITE));
+    text_fill(6, 17, 28, 8, ' ', ON(C_NAVY, C_WHITE));
     title_pick();
-    text_center(22, "DRS: RECORDS", ON(C_NAVY, C_GREY));
+    text_center(23, "DRS: RECORDS", ON(C_NAVY, C_GREY));
     text_fill(0, 28, TXT_COLS, 2, ' ', BAR);
     text_center(28, "STEER  A GAS  B BRAKE  X DRS  Y RESCUE", ON(C_NAVY, C_SILVER));
     text_center(29, "GRAB WRENCHES - WIN RACES - TUNE UP", ON(C_NAVY, C_YELLOW));
 }
 
-bool title_frame(void)
+uint8_t title_frame(void)
 {
     rng_u8(); /* so that when START is pressed makes a difference */
     frames++;
     text_center(18, (frames & 32) ? "PRESS START" : "           ", ON(C_NAVY, C_WHITE));
-    bool l = left(), r = right(), move = up() || down();
-    if (move)
-        cursor ^= 1;
-    else if (l || r) {
+    bool l = left(), r = right(), move = true;
+    if (down())
+        cursor = cursor == PICKS - 1 ? 0 : cursor + 1;
+    else if (up())
+        cursor = cursor ? cursor - 1 : PICKS - 1;
+    else
+        move = false;
+    if (!move && cursor != PICK_QUIT && (l || r)) {
         if (cursor == PICK_LEVEL) {
             int8_t v = saved.level + (r ? 1 : -1); /* kept in the save when the race starts */
             saved.level = v > LEVEL_EXPERT ? LEVEL_EASY : v < LEVEL_EASY ? LEVEL_EXPERT : v;
@@ -86,7 +91,7 @@ bool title_frame(void)
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
         sfx_quiet = true;
     }
-    return chosen();
+    return !chosen() ? TITLE_STAY : cursor == PICK_QUIT ? TITLE_QUIT : TITLE_START;
 }
 
 /* ---- results ---- */

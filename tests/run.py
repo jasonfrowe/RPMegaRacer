@@ -214,6 +214,11 @@ def paused(g):
     g.tap("enter").tap("s")("peek pause_quit 1").tap("w")("peek pause_quit 0").tap("s").shot("quit").tap("space").state(TITLE)
 
 
+def leave(g):
+    """QUIT, the last line of the title's menu, ends the program"""
+    g("run 60").tap("w").shot("leave")("press space", "run 30", "expect exit 0")
+
+
 def title(g):
     """The title's race goes on, then the scores, then another"""
     g("run 300").shot("title").state(SCORES, 1500)("run 5").shot("records").state(TITLE, 800)("run 300").shot("title2")
@@ -266,7 +271,7 @@ def looks(track):
     return test
 
 
-TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, title, laps, record, clear, yours] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, leave, title, laps, record, clear, yours] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
 
 
 def run_script(name, out):

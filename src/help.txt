@@ -10,6 +10,7 @@ DRS boost        C, Left Shift     X
 Rescue           R                 Y
 Start / pause    Enter, P          Start
 Track records    C on the title    X
+Leave the game   QUIT, on the title
 
 DRS charges while you're behind, and fast when you're
 close behind the car ahead. Use it when the bar flashes.

@@ -53,7 +53,7 @@ The bar under the lap counter charges while you're behind the leader: slowly on 
 Stuck? Press Rescue, and the helicopter puts you back on the racing line, clear of other cars.
 
 ### Pause
-Start pauses, with a choice of RESUME or QUIT TO MENU. Start again resumes.
+Start pauses, with a choice of RESUME or QUIT TO MENU. Start again resumes. QUIT, on the title's menu, leaves the game.
 
 ## Adding New Tracks
 

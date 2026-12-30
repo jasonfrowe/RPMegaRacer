@@ -108,7 +108,12 @@ static void title_step(void)
         return;
     }
     race_step();
-    if (title_frame()) {
+    uint8_t what = title_frame();
+    if (what == TITLE_QUIT) { /* back to the monitor, or a launcher */
+        music_stop();
+        exit(0);
+    }
+    if (what == TITLE_START) {
         if (saved.level != level_kept) {
             save_store();
             level_kept = saved.level;

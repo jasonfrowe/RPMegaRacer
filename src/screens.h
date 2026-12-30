@@ -6,7 +6,8 @@
 
 /* The screens of text. Each has a start, and a frame that says when it's done with. */
 void title_start(void);
-bool title_frame(void);          /* true: start a career at title_track */
+enum { TITLE_STAY, TITLE_START, TITLE_QUIT };
+uint8_t title_frame(void);       /* TITLE_START: a career at title_track */
 extern uint8_t title_track;
 
 void results_start(void);

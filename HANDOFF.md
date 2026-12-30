@@ -1,11 +1,12 @@
 # Handoff: 2026-12-25
 
 ## State
+- **QUIT is on the title** (2026-12-30): the program ends, and a launcher like `../RP6502_Arcade` comes back. Tested in the emulator only; the manual doesn't have it yet.
 - **2.1.1 is on `main`**, and so in the web player. SDK 0.46.
 - **The GitHub release `V2.1.1` is out**, 2026-12-25, with the ROM and the manual. The manual's cover has the version.
 - README.md lists what's in the game, CLAUDE.md says how it's put together. The manual is `docs/manual/`, 16 pages; the film in README.md is
   `docs/mega_racer.gif`.
-- `tests/run.py`: 44, all passing in the emulator. All six tracks race with 3 dropped frames at most, and 1 at the hardest (`drs full expert 3`).
+- `tests/run.py`: 45, all passing in the emulator. All six tracks race with 3 dropped frames at most, and 1 at the hardest (`drs full expert 3`).
 - Room: 1.2 KB of RAM above the variables, of which the stack uses about 80 bytes.
 - The user has played it a good deal, to 10 wins in a career, and called it ready for release.
 
