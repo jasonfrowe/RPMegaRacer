@@ -69,10 +69,3 @@ target_sources(RPMegaRacer PRIVATE
     src/screens.c
     src/log.c
 )
-
-
-# Gamepad mapper: writes JOYSTICK.DAT for the game to read.
-add_executable(gamepad_mapper)
-rp6502_executable(gamepad_mapper DATA default RESET default)
-target_include_directories(gamepad_mapper PRIVATE src)
-target_sources(gamepad_mapper PRIVATE src/gamepad_mapper.c)

@@ -43,7 +43,6 @@
 #define GP_FIELD_BTN0 2
 #define GP_FIELD_BTN1 3
 
-/* The order is shared with gamepad_mapper.c and JOYSTICK.DAT: don't reorder. */
 typedef enum
 {
     ACTION_THRUST,         /* up: accelerate */
@@ -54,7 +53,8 @@ typedef enum
     ACTION_SUPER_FIRE, /* brake / reverse */
     ACTION_ALT_FIRE,   /* DRS */
     ACTION_RESCUE,
-    ACTION_PAUSE,
+    ACTION_PAUSE, /* Esc too */
+    ACTION_BACK,  /* on the menus */
     ACTION_COUNT
 } GameAction;
 

@@ -57,7 +57,7 @@ void title_start(void)
     text_clear();
     text_fill(6, 17, 28, 8, ' ', ON(C_NAVY, C_WHITE));
     title_pick();
-    text_center(23, "DRS: RECORDS", ON(C_NAVY, C_GREY));
+    text_center(23, "X OR C: RECORDS", ON(C_NAVY, C_GREY));
     text_fill(0, 28, TXT_COLS, 2, ' ', BAR);
     text_center(28, "STEER  A GAS  B BRAKE  X DRS  Y RESCUE", ON(C_NAVY, C_SILVER));
     text_center(29, "GRAB WRENCHES - WIN RACES - TUNE UP", ON(C_NAVY, C_YELLOW));
@@ -85,13 +85,16 @@ uint8_t title_frame(void)
             title_track = title_track <= 1 ? NUM_TRACKS : title_track - 1;
         }
     }
-    if (move || l || r) {
+    bool back = is_action_just_pressed(ACTION_BACK);
+    if (back) /* it only points there: nobody leaves by accident */
+        cursor = PICK_QUIT;
+    if (move || l || r || back) {
         title_pick();
         sfx_quiet = false;
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
         sfx_quiet = true;
     }
-    return !chosen() ? TITLE_STAY : cursor == PICK_QUIT ? TITLE_QUIT : TITLE_START;
+    return back || !chosen() ? TITLE_STAY : cursor == PICK_QUIT ? TITLE_QUIT : TITLE_START;
 }
 
 /* ---- results ---- */

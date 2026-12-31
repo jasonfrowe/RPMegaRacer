@@ -8,6 +8,7 @@
 #include "gfx.h"
 #include "hud.h"
 #include "input.h"
+#include "usb_hid_keys.h"
 #include "items.h"
 #include "log.h"
 #include "music.h"
@@ -200,11 +201,11 @@ static void countdown_step(void)
     engine_sound();
 }
 
-static uint8_t pause_quit; /* the cursor: 0 on RESUME, 1 on QUIT TO MENU */
+static uint8_t pause_quit; /* the cursor: 0 on RESUME, 1 on TITLE SCREEN */
 
 static void pause_items(void)
 {
-    static const char *const item[2] = {"RESUME", "QUIT TO MENU"};
+    static const char *const item[2] = {"RESUME", "TITLE SCREEN"};
     for (uint8_t i = 0; i < 2; i++) {
         uint8_t y = 15 + i * 2, bg = i == pause_quit ? C_BLUE : C_NAVY;
         text_fill(11, y, 18, 1, ' ', ON(bg, C_WHITE));
@@ -237,7 +238,9 @@ static void pause_frame(void)
         pause_quit ^= 1;
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
         pause_items();
-    } else if (is_action_just_pressed(ACTION_FIRE)) {
+    } else if (is_action_just_pressed(ACTION_BACK)) {
+        pause_toggle();
+    } else if (is_action_just_pressed(ACTION_FIRE) || is_action_just_pressed(ACTION_PAUSE)) {
         if (pause_quit) {
             paused = false;
             enter_title();
@@ -256,8 +259,8 @@ static void show_results(void)
 
 static void race_frame(void)
 {
-    if (is_action_just_pressed(ACTION_PAUSE)) {
-        pause_toggle(); /* START resumes, whatever is chosen */
+    if (is_action_just_pressed(ACTION_PAUSE) && !(paused && key_pressed(KEY_ENTER))) {
+        pause_toggle(); /* START resumes, whatever is chosen; but Enter chooses */
         if (paused)
             return;
     }

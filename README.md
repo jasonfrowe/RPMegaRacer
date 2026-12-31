@@ -35,16 +35,16 @@ frames: 120
 
 ## Controls
 
-The game takes a keyboard or a USB gamepad. Run **gamepad_mapper** to remap a gamepad; it saves `JOYSTICK.DAT`.
+The game takes a keyboard or a USB gamepad.
 
-| Action | Keyboard | Gamepad (default) |
+| Action | Keyboard | Gamepad |
 | :--- | :--- | :--- |
 | **Steer** | Left / Right, A / D | D-pad, left stick (proportional) |
 | **Gas** | Space, Z, Up, W | A, R2, d-pad up |
 | **Brake / Reverse** | X, Down, S | B, L2, d-pad down |
 | **DRS** | C, Left Shift | X |
 | **Rescue** | R | Y |
-| **Start / Pause** | Enter, P | Start |
+| **Pause** | Enter, P, Esc | Start |
 
 ### DRS (Drag Reduction System)
 The bar under the lap counter charges while you're behind the leader: slowly on your own, and fast when you're **IN RANGE** (close behind the car ahead). When it flashes **READY**, press DRS for a 2.5 second boost.
@@ -53,7 +53,7 @@ The bar under the lap counter charges while you're behind the leader: slowly on 
 Stuck? Press Rescue, and the helicopter puts you back on the racing line, clear of other cars.
 
 ### Pause
-Start pauses, with a choice of RESUME or QUIT TO MENU. Start again resumes. QUIT, on the title's menu, leaves the game.
+Start pauses, with a choice of RESUME or TITLE SCREEN: A (or Enter) chooses, B (or Esc) and Start resume. QUIT, on the title's menu, leaves the game.
 
 ## Adding New Tracks
 
@@ -77,7 +77,7 @@ cmake --build --preset llvm-mos/Release
 build/llvm-mos/release/RPMegaRacer/rp6502-emu build/llvm-mos/release/RPMegaRacer/RPMegaRacer.rp6502
 ```
 
-This builds `RPMegaRacer.rp6502` (the game, with every asset inside it), `gamepad_mapper.rp6502` and the web player, all under `build/llvm-mos/release/`, with the emulator beside the game. In VS Code, the RP6502-EMU, RP6502-PICO and RP6502-WEB launch entries run it in the emulator, on a Picocomputer, or in a browser. Update the SDK tools with `cmake -P tools/rp6502.cmake`.
+This builds `RPMegaRacer.rp6502` (the game, with every asset inside it) and the web player, all under `build/llvm-mos/release/`, with the emulator beside the game. In VS Code, the RP6502-EMU, RP6502-PICO and RP6502-WEB launch entries run it in the emulator, on a Picocomputer, or in a browser. Update the SDK tools with `cmake -P tools/rp6502.cmake`.
 
 ### Testing
 

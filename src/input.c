@@ -1,8 +1,6 @@
-#include <fcntl.h>
 #include <rp6502.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <unistd.h>
 #include "input.h"
 #include "usb_hid_keys.h"
 #include "xram.h"
@@ -36,28 +34,7 @@ static void reset_button_mappings(void)
     map(ACTION_ALT_FIRE, KEY_C, KEY_LEFTSHIFT, GP_FIELD_BTN0, GP_BTN_X);
     map(ACTION_RESCUE, KEY_R, KEY_R, GP_FIELD_BTN0, GP_BTN_Y);
     map(ACTION_PAUSE, KEY_ENTER, KEY_P, GP_FIELD_BTN1, GP_BTN_START);
-}
-
-/* JOYSTICK.DAT, written by gamepad_mapper: a count, then that many
- * {action, field, mask} triples. It overrides the gamepad half only. */
-static void load_joystick_config(void)
-{
-    int fd = open("JOYSTICK.DAT", O_RDONLY);
-    if (fd < 0)
-        return;
-    uint8_t n = 0;
-    uint8_t m[3];
-    if (read(fd, &n, 1) == 1) {
-        while (n--) {
-            if (read(fd, m, 3) != 3)
-                break;
-            if (m[0] < ACTION_COUNT && m[1] <= GP_FIELD_BTN1) {
-                button_mappings[m[0]].gamepad_button = m[1];
-                button_mappings[m[0]].gamepad_mask = m[2];
-            }
-        }
-    }
-    close(fd);
+    map(ACTION_BACK, KEY_ESC, KEY_BACKSPACE, GP_FIELD_BTN0, GP_BTN_B);
 }
 
 void input_init(void)
@@ -65,7 +42,6 @@ void input_init(void)
     xreg_ria_keyboard(XRAM_KEYBOARD);
     xreg_ria_gamepad(XRAM_GAMEPAD);
     reset_button_mappings();
-    load_joystick_config();
 }
 
 void input_update(void)
@@ -94,6 +70,8 @@ bool is_action_pressed(uint8_t player_id, GameAction action)
         return false;
     ButtonMapping *m = &button_mappings[action];
     if (player_id == 0 && (key_pressed(m->keyboard_key) || key_pressed(m->keyboard_key2)))
+        return true;
+    if (action == ACTION_PAUSE && key_pressed(KEY_ESC))
         return true;
 
     gamepad_player_t *g = &pad[player_id];

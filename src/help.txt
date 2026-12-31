@@ -8,9 +8,10 @@ Gas              Space, Z, Up      A or R2
 Brake / reverse  X, Down           B or L2
 DRS boost        C, Left Shift     X
 Rescue           R                 Y
-Start / pause    Enter, P          Start
+Pause            Enter, P, Esc     Start
+Menus            Enter, Esc        A, B
 Track records    C on the title    X
-Leave the game   QUIT, on the title
+The pause has the way to the title, and the title has QUIT.
 
 DRS charges while you're behind, and fast when you're
 close behind the car ahead. Use it when the bar flashes.
