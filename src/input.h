@@ -72,6 +72,8 @@ bool is_action_pressed(uint8_t player_id, GameAction action);
 /* Down this frame and not the last. */
 bool is_action_just_pressed(GameAction action);
 bool key_pressed(uint8_t code);
+/* On the menus: A or Enter. Not Start, which only pauses, though Enter is its key in a race. */
+bool input_chosen(void);
 
 /* What the driver asks of the car this frame. */
 bool input_gas(void);

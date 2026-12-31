@@ -110,7 +110,7 @@ static void title_step(void)
     }
     race_step();
     uint8_t what = title_frame();
-    if (what == TITLE_QUIT) { /* back to the monitor, or a launcher */
+    if (what == TITLE_QUIT) { /* back to the launcher */
         music_stop();
         exit(0);
     }
@@ -187,20 +187,6 @@ static void countdown_draw(void)
     }
 }
 
-static void countdown_step(void)
-{
-    if (state_timer == COUNTDOWN_FRAMES || state_timer == 180 || state_timer == 120)
-        sfx_play(SFX_BEEP, SFX_PRI_EVENT);
-    /* The revs can be heard, but nobody moves. */
-    racers[PLAYER].car.gas = input_gas();
-    if (--state_timer == 60) {
-        game_state = STATE_RACING;
-        sfx_play(SFX_GO, SFX_PRI_TOP);
-    }
-    hud_race();
-    engine_sound();
-}
-
 static uint8_t pause_quit; /* the cursor: 0 on RESUME, 1 on TITLE SCREEN */
 
 static void pause_items(void)
@@ -226,6 +212,8 @@ static void pause_toggle(void)
         pause_quit = 0;
         pause_items();
         gfx_view(VIEW_TEXT);
+    } else if (game_state == STATE_SHOP) {
+        shop_show();
     } else {
         engine_start();
         hud_start();
@@ -240,7 +228,7 @@ static void pause_frame(void)
         pause_items();
     } else if (is_action_just_pressed(ACTION_BACK)) {
         pause_toggle();
-    } else if (is_action_just_pressed(ACTION_FIRE) || is_action_just_pressed(ACTION_PAUSE)) {
+    } else if (input_chosen()) {
         if (pause_quit) {
             paused = false;
             enter_title();
@@ -248,6 +236,37 @@ static void pause_frame(void)
             pause_toggle();
         }
     }
+}
+
+/* In a race, its countdown and the garage: whether the menu has this frame. */
+static bool pausing(void)
+{
+    /* Start resumes, whatever is chosen; but on a menu Enter chooses */
+    if (is_action_just_pressed(ACTION_PAUSE) && !((paused || game_state == STATE_SHOP) && key_pressed(KEY_ENTER))) {
+        pause_toggle();
+        return true;
+    }
+    if (paused) {
+        pause_frame();
+        return true;
+    }
+    return false;
+}
+
+static void countdown_step(void)
+{
+    if (pausing())
+        return;
+    if (state_timer == COUNTDOWN_FRAMES || state_timer == 180 || state_timer == 120)
+        sfx_play(SFX_BEEP, SFX_PRI_EVENT);
+    /* The revs can be heard, but nobody moves. */
+    racers[PLAYER].car.gas = input_gas();
+    if (--state_timer == 60) {
+        game_state = STATE_RACING;
+        sfx_play(SFX_GO, SFX_PRI_TOP);
+    }
+    hud_race();
+    engine_sound();
 }
 
 static void show_results(void)
@@ -259,15 +278,8 @@ static void show_results(void)
 
 static void race_frame(void)
 {
-    if (is_action_just_pressed(ACTION_PAUSE) && !(paused && key_pressed(KEY_ENTER))) {
-        pause_toggle(); /* START resumes, whatever is chosen; but Enter chooses */
-        if (paused)
-            return;
-    }
-    if (paused) {
-        pause_frame();
+    if (pausing())
         return;
-    }
 
     race_step();
     hud_race();
@@ -297,8 +309,8 @@ static void flag_frame(void)
     if (t == 0)
         hud_message(place[racers[PLAYER].place - 1], racers[PLAYER].place == 1 ? C_GREEN : C_YELLOW, 255);
     else if (t == 128)
-        hud_message("PRESS START", C_WHITE, 255);
-    if (state_timer++ >= 30 && (is_action_just_pressed(ACTION_PAUSE) || is_action_just_pressed(ACTION_FIRE)))
+        hud_message("PRESS A OR ENTER", C_WHITE, 255);
+    if (state_timer++ >= 30 && input_chosen())
         show_results();
 }
 
@@ -317,7 +329,7 @@ static void finished_frame(void)
         log_str("\n");
         exit(0);
     }
-    if (!is_action_just_pressed(ACTION_PAUSE) && !is_action_just_pressed(ACTION_FIRE))
+    if (!input_chosen())
         return;
     if (racers[PLAYER].place == 1) {
         career.races++;
@@ -412,7 +424,7 @@ int main(int argc, char **argv)
             finished_frame();
             break;
         case STATE_SHOP:
-            if (shop_frame())
+            if (!pausing() && shop_frame())
                 start_race();
             break;
         case STATE_OVER:

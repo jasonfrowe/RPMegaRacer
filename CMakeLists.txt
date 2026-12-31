@@ -45,6 +45,11 @@ rp6502_web(RPMegaRacer CONFIG [[
     db: 'RPMegaRacer',
 ]])
 
+# A launcher for the tests: it starts the game, and says when it's back
+add_executable(testlauncher)
+rp6502_executable(testlauncher DATA file RESET file)
+target_sources(testlauncher PRIVATE tests/testlauncher.c)
+
 target_include_directories(RPMegaRacer PRIVATE src)
 target_compile_options(RPMegaRacer PRIVATE -Oz -fno-unroll-loops -Wall -Wextra)
 target_link_options(RPMegaRacer PRIVATE -Oz -Wl,-mllvm,-inline-threshold=0)

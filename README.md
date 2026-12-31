@@ -44,7 +44,8 @@ The game takes a keyboard or a USB gamepad.
 | **Brake / Reverse** | X, Down, S | B, L2, d-pad down |
 | **DRS** | C, Left Shift | X |
 | **Rescue** | R | Y |
-| **Pause** | Enter, P, Esc | Start |
+| **Pause** | Enter, P, Esc (in the garage: P, Esc) | Start |
+| **Menus** | Enter or Space chooses, Esc goes back | A chooses, B goes back |
 
 ### DRS (Drag Reduction System)
 The bar under the lap counter charges while you're behind the leader: slowly on your own, and fast when you're **IN RANGE** (close behind the car ahead). When it flashes **READY**, press DRS for a 2.5 second boost.
@@ -53,7 +54,7 @@ The bar under the lap counter charges while you're behind the leader: slowly on 
 Stuck? Press Rescue, and the helicopter puts you back on the racing line, clear of other cars.
 
 ### Pause
-Start pauses, with a choice of RESUME or TITLE SCREEN: A (or Enter) chooses, B (or Esc) and Start resume. QUIT, on the title's menu, leaves the game.
+Start pauses, in a race, during its countdown and in the garage, with a choice of RESUME or TITLE SCREEN: A (or Enter) chooses, B (or Esc) and Start resume. Started from a launcher, such as the [Arcade](https://github.com/jasonfrowe/RP6502_Arcade), the title's menu also has QUIT, which goes back to it.
 
 ## Adding New Tracks
 

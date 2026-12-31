@@ -16,11 +16,15 @@ static uint16_t frames;
 static uint8_t cursor;
 
 #define KEY static __attribute__((noinline)) bool
-KEY chosen(void) { return is_action_just_pressed(ACTION_FIRE) || is_action_just_pressed(ACTION_PAUSE); }
 KEY up(void) { return is_action_just_pressed(ACTION_THRUST); }
 KEY down(void) { return is_action_just_pressed(ACTION_REVERSE_THRUST); }
 KEY left(void) { return is_action_just_pressed(ACTION_ROTATE_LEFT); }
 KEY right(void) { return is_action_just_pressed(ACTION_ROTATE_RIGHT); }
+
+static __attribute__((noinline)) void prompt(uint8_t y, bool on)
+{
+    text_center(y, on ? "PRESS A OR ENTER" : "                ", ON(C_NAVY, C_WHITE));
+}
 
 static const char *const track_names[NUM_TRACKS] = {"MEGA OVAL", "DUST DEVIL", "DOCKSIDE", "FROSTBITE", "NEON CROSS", "CALDERA"};
 static const char *const racer_names[NUM_CARS] = {"YOU", "BLUE BOLT", "GOLD RUSH", "VIPER"};
@@ -29,7 +33,10 @@ static const uint8_t racer_colours[NUM_CARS] = {C_RED, C_BLUE, C_YELLOW, C_GREEN
 /* ---- the title ---- */
 
 static const char *const level_names[3] = {"EASY", "NORMAL", "EXPERT"};
-enum { PICK_TRACK, PICK_LEVEL, PICK_QUIT, PICKS };
+enum { PICK_TRACK, PICK_LEVEL, PICK_QUIT };
+/* The title's rows. QUIT is there only if a launcher started us: without one, exit() stops a MiSTer, a Pocket,
+ * RetroArch or a web page for good, and their own menus are the way out. */
+static uint8_t picks;
 
 static void title_row(uint8_t row, const char *s)
 {
@@ -47,13 +54,15 @@ static void title_pick(void)
 {
     title_row(PICK_TRACK, track_names[title_track - 1]);
     title_row(PICK_LEVEL, level_names[saved.level + 1]);
-    title_row(PICK_QUIT, "");
+    if (picks > PICK_QUIT)
+        title_row(PICK_QUIT, "");
 }
 
 void title_start(void)
 {
     frames = 0;
     cursor = PICK_TRACK;
+    picks = ria_attr_get(RIA_ATTR_LAUNCHER) > 0 ? PICK_QUIT + 1 : PICK_QUIT;
     text_clear();
     text_fill(6, 17, 28, 8, ' ', ON(C_NAVY, C_WHITE));
     title_pick();
@@ -65,14 +74,14 @@ void title_start(void)
 
 uint8_t title_frame(void)
 {
-    rng_u8(); /* so that when START is pressed makes a difference */
+    rng_u8(); /* so that when A is pressed makes a difference */
     frames++;
-    text_center(18, (frames & 32) ? "PRESS START" : "           ", ON(C_NAVY, C_WHITE));
+    prompt(18, frames & 32);
     bool l = left(), r = right(), move = true;
     if (down())
-        cursor = cursor == PICKS - 1 ? 0 : cursor + 1;
+        cursor = cursor == picks - 1 ? 0 : cursor + 1;
     else if (up())
-        cursor = cursor ? cursor - 1 : PICKS - 1;
+        cursor = cursor ? cursor - 1 : picks - 1;
     else
         move = false;
     if (!move && cursor != PICK_QUIT && (l || r)) {
@@ -85,16 +94,16 @@ uint8_t title_frame(void)
             title_track = title_track <= 1 ? NUM_TRACKS : title_track - 1;
         }
     }
-    bool back = is_action_just_pressed(ACTION_BACK);
-    if (back) /* it only points there: nobody leaves by accident */
+    bool point = is_action_just_pressed(ACTION_BACK) && picks > PICK_QUIT;
+    if (point) /* it only points there: nobody leaves by accident */
         cursor = PICK_QUIT;
-    if (move || l || r || back) {
+    if (move || l || r || point) {
         title_pick();
         sfx_quiet = false;
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
         sfx_quiet = true;
     }
-    return back || !chosen() ? TITLE_STAY : cursor == PICK_QUIT ? TITLE_QUIT : TITLE_START;
+    return !input_chosen() ? TITLE_STAY : cursor == PICK_QUIT ? TITLE_QUIT : TITLE_START;
 }
 
 /* ---- results ---- */
@@ -169,7 +178,7 @@ void results_frame(void)
         sfx_play(SFX_WRENCH, SFX_PRI_EVENT);
     }
     if (frames > 90)
-        text_center(22, (frames & 16) ? "PRESS START" : "           ", ON(C_NAVY, C_WHITE));
+        prompt(22, frames & 16);
 }
 
 /* ---- the garage ---- */
@@ -223,10 +232,8 @@ static void shop_draw(void)
     text_center(20, up_notes[cursor], ON(C_NAVY, C_SILVER));
 }
 
-void shop_start(void)
+void shop_show(void)
 {
-    frames = 0;
-    cursor = !career.wrenches ? SHOP_RACE : upgrades_full() ? SHOP_CASH : career.wrenches >= 2 ? 0 : SHOP_RACE;
     sprites_hide();
     text_clear();
     text_box(2, 2, 36, 25);
@@ -243,6 +250,13 @@ void shop_start(void)
     gfx_view(VIEW_TEXT);
 }
 
+void shop_start(void)
+{
+    frames = 0;
+    cursor = !career.wrenches ? SHOP_RACE : upgrades_full() ? SHOP_CASH : career.wrenches >= 2 ? 0 : SHOP_RACE;
+    shop_show();
+}
+
 bool shop_frame(void)
 {
     frames++;
@@ -251,7 +265,7 @@ bool shop_frame(void)
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
         shop_draw();
     }
-    if (chosen() && frames > 10) {
+    if (input_chosen() && frames > 10) {
         if (cursor == SHOP_RACE)
             return true;
         sfx_play((cursor == SHOP_CASH ? cash_in() : upgrade_buy(cursor)) ? SFX_BUY : SFX_DENY, SFX_PRI_EVENT);
@@ -293,8 +307,8 @@ bool over_frame(void)
     frames++;
     if (place >= SCORES) {
         if (frames > 60)
-            text_center(18, (frames & 16) ? "PRESS START" : "           ", ON(C_NAVY, C_WHITE));
-        return frames > 60 && chosen();
+            prompt(18, frames & 16);
+        return frames > 60 && input_chosen();
     }
     if (up() || right())
         initials[cursor] = initials[cursor] == 'Z' ? 'A' : initials[cursor] + 1;
@@ -304,7 +318,7 @@ bool over_frame(void)
         cursor--;
     for (uint8_t i = 0; i < NAME_LEN; i++)
         text_fill(17 + i * 2, 18, 1, 1, (uint8_t)initials[i], i == cursor && (frames & 16) ? ON(C_BLUE, C_WHITE) : ON(C_NAVY, C_YELLOW));
-    if (frames > 20 && chosen()) {
+    if (frames > 20 && input_chosen()) {
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
         if (++cursor == NAME_LEN) {
             score_insert(place, initials);
@@ -350,6 +364,7 @@ void scores_start(int8_t mark)
         put_record(buf, i);
         text(25, 17 + i, buf, ON(C_NAVY, C_WHITE));
     }
+    text_center(24, "B OR ESC: BACK", ON(C_NAVY, C_GREY));
     asking = false;
     scores_foot();
     gfx_view(VIEW_TEXT);
@@ -357,6 +372,7 @@ void scores_start(int8_t mark)
 
 bool scores_frame(void)
 {
+    bool back = is_action_just_pressed(ACTION_BACK);
     if (asking) {
         bool yes = up();
         if (yes) {
@@ -364,7 +380,7 @@ bool scores_frame(void)
             save_store();
             sfx_play(SFX_BUY, SFX_PRI_EVENT);
             scores_start(-1);
-        } else if (chosen()) {
+        } else if (back || input_chosen()) {
             asking = false;
             frames = 0;
             scores_foot();
@@ -376,5 +392,5 @@ bool scores_frame(void)
         scores_foot();
         return false;
     }
-    return (++frames > 20 && chosen()) || frames > 600;
+    return back || (++frames > 20 && input_chosen()) || frames > 600;
 }

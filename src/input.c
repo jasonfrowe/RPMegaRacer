@@ -113,6 +113,11 @@ bool is_action_just_pressed(GameAction action)
     return (held_now & bit) && !(held_last & bit);
 }
 
+bool input_chosen(void)
+{
+    return is_action_just_pressed(ACTION_FIRE) || (is_action_just_pressed(ACTION_PAUSE) && key_pressed(KEY_ENTER));
+}
+
 bool input_gas(void)
 {
     return is_action_pressed(0, ACTION_FIRE) || is_action_pressed(0, ACTION_THRUST);

@@ -2,12 +2,14 @@
 
 ## State
 - Same controls as the other games (2026-12-30, for V2.2; the user approved it on hardware): Start pauses, with RESUME and TITLE SCREEN; B or Esc goes back, and on the title only points at QUIT, the last line; Start goes on whatever is chosen; View and Xbox do nothing. `gamepad_mapper` and `JOYSTICK.DAT` are gone (`src/gamepad_mapper.c` is no longer built). SDK 0.47. The manual has the new names.
-- **2.1.1 is on `main`**, and so in the web player. SDK 0.46.
-- **The GitHub release `V2.1.1` is out**, 2026-12-25, with the ROM and the manual. The manual's cover has the version.
+- Then, 2026-12-31, for V2.2.1; the user has tried it and likes it: **A (or Enter) starts a race, leaves the results and chooses in the garage; Start only pauses**, and now
+  in the countdown and the garage too. There Enter chooses, so P or Esc is the keyboard's pause. B or Esc comes back from the records.
+- **2.2.1 is on `main`**, and so in the web player. SDK 0.47.
+- **The GitHub release `V2.2` is out; `V2.2.1` is a draft** (2026-12-31), with the ROM and the manual. The manual's cover has the version.
 - README.md lists what's in the game, CLAUDE.md says how it's put together. The manual is `docs/manual/`, 16 pages; the film in README.md is
   `docs/mega_racer.gif`.
-- `tests/run.py`: 45, all passing in the emulator. All six tracks race with 3 dropped frames at most, and 1 at the hardest (`drs full expert 3`).
-- Room: 1.2 KB of RAM above the variables, of which the stack uses about 80 bytes.
+- `tests/run.py`: 49, all passing in the emulator. All six tracks race with 3 dropped frames at most, and 1 at the hardest (`drs full expert 3`).
+- Room: 0.86 KB of RAM (under the 1 KB CLAUDE.md asks for) above the variables, of which the stack uses about 80 bytes.
 - The user has played it a good deal, to 10 wins in a career, and called it ready for release.
 
 - **New in 2.1**: rules from the Atari 7800 version, which the user has played a lot. Oil never shuts the road; the race goes on after

@@ -13,6 +13,7 @@ extern uint8_t title_track;
 void results_start(void);
 void results_frame(void);
 void shop_start(void);
+void shop_show(void); /* again, after the pause menu */
 bool shop_frame(void);
 void over_start(void);
 bool over_frame(void);

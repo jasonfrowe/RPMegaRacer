@@ -9,9 +9,10 @@ Brake / reverse  X, Down           B or L2
 DRS boost        C, Left Shift     X
 Rescue           R                 Y
 Pause            Enter, P, Esc     Start
+Pause (garage)   P, Esc            Start
 Menus            Enter, Esc        A, B
 Track records    C on the title    X
-The pause has the way to the title, and the title has QUIT.
+The pause has the way to the title. Started from a launcher, the title has QUIT.
 
 DRS charges while you're behind, and fast when you're
 close behind the car ahead. Use it when the bar flashes.

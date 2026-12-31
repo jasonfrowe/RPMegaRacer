@@ -12,6 +12,7 @@ import argparse
 import math
 import re
 import resource
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build/llvm-mos/release/RPMegaRacer"
 ROM, EMU = BUILD / "RPMegaRacer.rp6502", BUILD / "rp6502-emu"
+LAUNCHER = BUILD.parent / "testlauncher/testlauncher.rp6502"
 
 # Offsets in Racer (src/race.h, and Car in src/car.h) and career_t
 CAR = dict(x=0, y=4, vx=8, vy=10, heading=12, speed=14, slip=23, spin=24, wp=31, lap=32, progress=33, place=35, finished=36)
@@ -52,6 +54,10 @@ class Game:
 
     def tap(self, key="space", then=6):
         return self(f"press {key}", "run 2", f"release {key}", f"run {then}")
+
+    def pad(self, button, then=6):
+        """The same on the gamepad, once it's connected"""
+        return self(f"pad 0 press {button}", "run 2", f"pad 0 release {button}", f"run {then}")
 
     def state(self, n, frames=600):
         return self(f"wait game_state {n} {frames}")
@@ -214,9 +220,50 @@ def paused(g):
     g.tap("enter").tap("s")("peek pause_quit 1").tap("w")("peek pause_quit 0").tap("s").shot("quit").tap("space").state(TITLE)
 
 
-def leave(g):
-    """QUIT, the last line of the title's menu, ends the program"""
-    g("run 60").tap("w").shot("leave")("press space", "run 30", "expect exit 0")
+def pause_grid(g):
+    """The countdown pauses too, and stands still; it goes on, or quits to the title"""
+    g("run 40", "poke debug_track 1").state(COUNTDOWN)("wait state_timer 150 200").tap("enter")("peek paused 1", "dump state_timer 1", "run 200").shot("pause_grid")
+    g(f"peek game_state {COUNTDOWN}", "dump state_timer 1").tap("enter")("peek paused 0", "run 10").shot("pause_grid_on").state(RACING, 200)
+    g("run 5").tap("enter").tap("s").tap().state(TITLE)("run 40", "poke debug_track 1").state(COUNTDOWN)("run 20").tap("p").tap("s").tap("enter").state(TITLE)
+
+
+def pause_shop(g):
+    """The garage has the menu, and is as it was after it; Enter chooses there, and doesn't pause"""
+    g.race().finish(1).tap().state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 9", "poke cursor 1").tap("enter")("peek paused 0", f"peek career+{CAREER['up'] + 1} 1")
+    g.tap("escape")("peek paused 1").shot("pause_shop").tap("escape")("peek paused 0", "peek cursor 1").shot("pause_shop_back")
+    g.tap("p").tap("enter")("peek paused 0", "peek cursor 1", f"peek career+{CAREER['up'] + 1} 1", f"peek career+{CAREER['wrenches']} 7")
+    g.tap("p").tap("s").tap("enter").state(TITLE)("peek paused 0", "run 20").shot("pause_shop_title")
+
+
+def pad(g):
+    """The gamepad's A goes on everywhere; Start only pauses; B comes back from the records"""
+    g("pad 0 connect western sticks", "run 40").pad("start")(f"peek game_state {TITLE}").pad("x")(f"peek game_state {SCORES}", "run 30").shot("pad_records")
+    g.pad("start")(f"peek game_state {SCORES}").pad("b").state(TITLE, 60)("run 40").pad("a", 0).state(COUNTDOWN)("run 20").pad("start")("peek paused 1").pad("b")("peek paused 0")
+    g.state(RACING)("run 2", "poke finish_order 0").poke("lap", 6).state(FLAG, 60)("run 140").shot("pad_flag").pad("start")(f"peek game_state {FLAG}").pad("a").state(FINISHED, 5)
+    g("run 100").pad("start")(f"peek game_state {FINISHED}").pad("a").state(SHOP)("run 12", f"poke career+{CAREER['wrenches']} 9", "poke cursor 0")
+    g.pad("start")("peek paused 1").pad("start")("peek paused 0", f"peek career+{CAREER['up']} 0").pad("a")(f"peek career+{CAREER['up']} 1")
+    g("poke cursor 5").pad("a", 0).state(COUNTDOWN)
+
+
+def no_quit(g):
+    """Without a launcher the title has no QUIT: up from the first row is LEVEL, and B or Esc does nothing"""
+    g("run 60").tap("escape").tap("w").shot("no_quit")("run 5", "peek game_state 0").tap("space").state(COUNTDOWN)
+
+
+def leave(out):
+    """Started from a launcher, QUIT is the title's last line, B points at it, and it goes back to the launcher"""
+    errs = []
+    for key in "w", "escape":
+        with tempfile.TemporaryDirectory() as tmp:
+            for rom in ROM, LAUNCHER:
+                shutil.copy(rom, tmp)
+            f = Path(tmp) / "s.txt"
+            f.write_text(f'run 120\npress {key}\nrun 2\nrelease {key}\nrun 6\nshot "{out}/leave_{key}.png"\ndump xram:0 65536\npress space\nrun 90\nexpect exit 42\n')
+            r = subprocess.run([EMU, LAUNCHER.name, "--mute", "--script", f, "--", ROM.name], cwd=tmp, capture_output=True, text=True, timeout=60)
+            xram = bytes(int(x, 16) for x in re.findall(r"\b[0-9A-F]{2}\b", r.stdout))  # letters and colours in turn
+            if r.returncode or not re.search(b"Q.U.I.T.", xram, re.S):
+                errs.append(f"{key}: {len(xram)} bytes {r.stdout[-200:]}{r.stderr[-200:]}")
+    return " ".join(errs)
 
 
 def title(g):
@@ -247,6 +294,7 @@ def clear(g):
     g("run 700", f"peek game_state {SCORES}").tap("space")(f"peek saved+{RECORDS + 4} 9 9", f"peek game_state {SCORES}")
     g.tap("c").tap("w")(f"peek saved+{RECORDS + 4} 0 0", "peek saved+4 82 80 77").shot("cleared")("run 20").tap("c")(f"peek game_state {SCORES}")
     g("run 20").tap("space").state(TITLE, 60)
+    g("run 40", f"poke saved+{RECORDS + 4} 9 9").tap("c").tap("c").tap("escape")(f"peek game_state {SCORES}", f"peek saved+{RECORDS + 4} 9 9").tap("escape").state(TITLE, 60)
 
 
 def grid(track):
@@ -271,7 +319,7 @@ def looks(track):
     return test
 
 
-TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, leave, title, laps, record, clear, yours] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
+TESTS = {f.__name__: f for f in [wrench, oil, crash, rescue, gate, join, win, flag, tracks, caldera, cash, lose, table, paused, pause_grid, pause_shop, pad, no_quit, title, laps, record, clear, yours] + [f(n) for n in range(1, 7) for f in (looks, grid)]}
 
 
 def run_script(name, out):
@@ -294,6 +342,8 @@ def run_script(name, out):
                 return f"records {times}"
         if name == "yours" and any(not 60 < y < 200 for y in (int(b + a, 16) for a, b in re.findall(r"^(\w\w) (\w\w)$", r.stdout, re.M))):
             return "no arrow: " + r.stdout
+        if name == "pause_grid" and (len(dumped) != 2 or dumped[0] != dumped[1]):
+            return f"the countdown ran on: {dumped}"
         if name == "oil" and dumped[:1] == [0]:
             return "no slip on oil: " + r.stdout
 
@@ -492,6 +542,7 @@ def main():
     jobs["keeping"] = lambda: keeping(out)
     jobs["landing"] = lambda: landing(out)
     jobs["old_save"] = lambda: old_save(out)
+    jobs["leave"] = lambda: leave(out)
     jobs["garage"] = lambda: garage(out)
     jobs.update({n: lambda n=n: run_script(n, out) for n in TESTS})
     if a.list:
